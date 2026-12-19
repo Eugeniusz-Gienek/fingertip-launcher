@@ -17,4 +17,4 @@ Fingertip Actions has an accessibility service because that's the only way Andro
 the screen or open the power menu. It listens to no events and can't see what's on the screen, and
 it only does something when Fingertip Launcher asks it to.
 
-The permissions and why each one is there are listed in the [README](README.md#permissions-honestly).
+The permissions and why each one is there are listed in the [README](README.md#permissions---just-these).
