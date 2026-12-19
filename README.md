@@ -4,12 +4,13 @@
 
 <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" align="right" alt="icon">
 
-A text-first Android home screen. Big clock on top, the apps I actually use underneath, swipe up
+A text-first Android home screen (launcher). Big clock on top, the apps a user actually uses underneath, swiping up
 for the rest and just start typing. That's pretty much it.
 
-I built it because the launcher I used before was closed source and kept doing small annoying
+I built it because the launcher I used before was, first of all, closed source and it kept doing small annoying
 things (opening an app when the search had one match left, forgetting my app names after
-updates). So this one does exactly what you tell it and nothing on its own.
+updates) - and there was no other similar launcher which would be configurable enough to make these simple things
+just work. So this one does exactly what you tell it and nothing on its own.
 
 No ads, no account, no tracking. It doesn't even have the internet permission.
 
@@ -49,14 +50,14 @@ No ads, no account, no tracking. It doesn't even have the internet permission.
 
 ## Fingertip Actions (the plugin)
 
-Locking the screen and opening the power menu need a small separate app in `actions/`.
-Android only allows those through an accessibility service and Play Protect gets nervous about
-sideloaded apps that have one, so I kept it out of the launcher. Its service listens to no
-events and can't read the screen, and it only takes orders from Fingertip Launcher (checked by
-package name, so it works even when the two are signed differently). Without the plugin the
-launcher works fine and tells you what to install if you ask for a lock.
+Locking the screen (double-tap on empty space) and opening the power menu need a small separate
+app in `actions/`. Android only allows those through an accessibility service and Play Protect
+gets nervous about sideloaded apps that have one, so I kept it out of the launcher. Its service
+listens to no events and can't read the screen, and it only takes orders from Fingertip Launcher
+(checked by package name, so it works even when the two are signed differently). Without the
+plugin the launcher works fine and tells you what to install if you ask for a lock.
 
-## Permissions, honestly
+## Permissions - just these
 
 - No internet
 - `REQUEST_DELETE_PACKAGES`: so "Uninstall" in the long-press menu can ask Android to do it
