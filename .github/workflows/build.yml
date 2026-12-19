@@ -22,6 +22,12 @@ on:
 permissions:
   contents: write
 
+# Two quick pushes to main shouldn't both rebuild the "Development build" at once: the newer run
+# replaces the older one. Tag builds (releases) and pull requests always run to the end.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/main' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
