@@ -103,13 +103,13 @@ All release APKs (launcher and plugin) are signed with the same key. To check on
 
 ```
 io.github.eugeniusz_gienek.fingertip
-SIGNING_CERT_COLONS
+3B:7F:48:51:F7:FA:B1:B6:1A:BB:55:A8:3C:EC:6B:93:F2:24:DE:6C:70:5F:71:2B:E1:E3:ED:F5:D2:08:BF:24
 ```
 
 (for the plugin it's `io.github.eugeniusz_gienek.fingertip.actions` with the same digest)
 
 Or on a computer: `apksigner verify --print-certs fingertip-*.apk` should show the SHA-256 digest
-`SIGNING_CERT_SHA256`.
+`3b7f4851f7fab1b61abb55a83cec6b93f224de6c705f712be1e3edf5d208bf24`.
 
 ## Building
 

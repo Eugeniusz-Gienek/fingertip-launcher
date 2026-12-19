@@ -38,7 +38,7 @@ jobs:
 
       # Robolectric downloads an Android jar from Maven Central while the tests run, which sometimes
       # fails: keep it between runs
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
@@ -55,7 +55,7 @@ jobs:
 
       - name: Test report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: test-report
           path: app/build/reports/tests/

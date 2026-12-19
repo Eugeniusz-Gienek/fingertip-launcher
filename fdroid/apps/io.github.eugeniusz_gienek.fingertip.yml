@@ -8,4 +8,4 @@ Changelog: https://github.com/Eugeniusz-Gienek/fingertip-launcher/releases
 
 AutoName: Fingertip Launcher
 
-AllowedAPKSigningKeys: SIGNING_CERT_SHA256
+AllowedAPKSigningKeys: 3b7f4851f7fab1b61abb55a83cec6b93f224de6c705f712be1e3edf5d208bf24
