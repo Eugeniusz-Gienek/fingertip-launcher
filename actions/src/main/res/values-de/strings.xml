@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_service_description">Erlaubt Fingertip Launcher, den Bildschirm zu sperren und das Ein/Aus-Menü zu öffnen, wenn du es willst (per Geste, Doppeltippen oder einem Eintrag auf dem Startbildschirm). Der Dienst empfängt keine Ereignisse und sieht nichts auf dem Bildschirm; diese zwei Tasten zu drücken ist alles, was er tut, und nur Fingertip Launcher kann ihn darum bitten. Entsperren per Fingerabdruck und Gesicht funktioniert weiterhin.</string>
+</resources>

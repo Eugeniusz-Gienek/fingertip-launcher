@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_service_description">Permite a Fingertip Launcher bloquear la pantalla y abrir el menú de apagado cuando se lo pidas (con un gesto, un doble toque o un elemento de la pantalla de inicio). No recibe ningún evento y no ve nada en la pantalla; pulsar esos dos botones es lo único que hace, y solo Fingertip Launcher puede pedírselo. El desbloqueo con huella y con la cara sigue funcionando.</string>
+</resources>

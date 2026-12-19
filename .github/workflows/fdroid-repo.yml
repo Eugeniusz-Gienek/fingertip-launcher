@@ -1,0 +1,82 @@
+# F-Droid repository on GitHub Pages: https://eugeniusz-gienek.github.io/fingertip-launcher/fdroid/repo
+#
+# Rebuilt after every tagged build that published a release, and with "Run workflow". It holds the
+# APKs of the three newest releases (launcher and plugin), exactly as they are attached to the
+# releases, with texts, screenshots and changelogs from the fastlane folders. See fdroid/build-repo.sh.
+#
+# The repository index is signed with its own key, from two repository secrets:
+# FDROID_REPO_KEYSTORE (the PKCS12 keystore, base64, key alias "repokey") and FDROID_REPO_PASSWORD.
+# Pages has to be set to deploy from GitHub Actions (Settings > Pages > Source).
+name: F-Droid repository
+
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  repo:
+    name: Build and publish the repository
+    # After Build: only for a successful run on a pushed v* tag (that run published the release)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}fdroid/repo/
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install fdroidserver and apksigner
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q apksigner
+          pip install fdroidserver==2.4.6
+
+      - name: Download the APKs of the newest releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p fdroid/repo
+          gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
+            --limit 3 --json tagName --jq '.[].tagName' |
+          while read -r tag; do
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir fdroid/repo
+          done
+          ls -l fdroid/repo
+
+      - name: Build the repository
+        id: build
+        env:
+          FDROID_REPO_KEYSTORE: ${{ secrets.FDROID_REPO_KEYSTORE }}
+          FDROID_REPO_PASSWORD: ${{ secrets.FDROID_REPO_PASSWORD }}
+        run: fdroid/build-repo.sh site
+
+      - name: Show the repository fingerprint
+        run: echo "::notice title=Repository fingerprint::${{ steps.build.outputs.fingerprint }}"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

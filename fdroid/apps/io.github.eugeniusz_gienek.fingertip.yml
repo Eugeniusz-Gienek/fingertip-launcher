@@ -1,0 +1,11 @@
+Categories:
+  - Launcher
+License: GPL-3.0-or-later
+AuthorName: Eugeniusz-Gienek
+SourceCode: https://github.com/Eugeniusz-Gienek/fingertip-launcher
+IssueTracker: https://github.com/Eugeniusz-Gienek/fingertip-launcher/issues
+Changelog: https://github.com/Eugeniusz-Gienek/fingertip-launcher/releases
+
+AutoName: Fingertip Launcher
+
+AllowedAPKSigningKeys: SIGNING_CERT_SHA256

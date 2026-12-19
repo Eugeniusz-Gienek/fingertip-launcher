@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_service_description">ジェスチャー、ダブルタップ、ホーム画面の項目などで指示したときに、Fingertip Launcher が画面をロックしたり電源メニューを開いたりできるようにします。イベントは一切受け取らず、画面の内容も見えません。この 2 つのボタンを押すことしかせず、指示できるのも Fingertip Launcher だけです。指紋認証と顔認証はこれまでどおり使えます。</string>
+</resources>

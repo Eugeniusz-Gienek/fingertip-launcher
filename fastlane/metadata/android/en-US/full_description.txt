@@ -1,0 +1,25 @@
+I wanted a home screen that just gets out of my way. Big clock on top, the apps I actually use underneath, swipe up for everything else and start typing. No ads, no account and no internet permission at all, so it can't phone home even if it wanted to.
+
+<b>What it does</b>
+
+<ul>
+<li>Big clock and date. Tap the clock for alarms, the date for your calendar</li>
+<li>Your own list of apps on the home screen, in your order and with your names (app updates don't reset them)</li>
+<li>Swipe up for all apps A to Z with the keyboard already open. Type a few letters, "tmo" finds T-Mobile. It never opens an app on its own, you tap</li>
+<li>A–Z strip next to the list for quick jumps</li>
+<li>Icons if you want them: original colours or monochrome, left or right of the name, your own picture per app</li>
+<li>Optional bottom bar</li>
+<li>Gestures: swipe up, down, left, right, double-tap, tap on clock or date. Each can open an app or run a launcher action</li>
+<li>Launcher actions you can put on the home screen or bottom bar: all apps, notifications, quick settings, lock screen, power menu, alarms, calendar, launcher settings</li>
+<li>App shortcuts at the top of an app's long-press menu, and hidden apps</li>
+<li>Wallpaper library. Every wallpaper you set through the launcher is kept, so you never have to hunt for that one picture again. Comes with a small crop and scale editor shaped like your screen</li>
+<li>Colours, sizes, clock and date formats, alignment, next alarm under the date</li>
+<li>Export and import your whole setup as one file</li>
+<li>Translated. Follows your phone's language, or pick one just for the launcher</li>
+</ul>
+
+Locking the screen and the power menu need the small separate plugin <b>Fingertip Actions</b>. It uses an accessibility service (the only way Android allows this) so I keep it out of the launcher itself.
+
+<b>About permissions</b>
+
+No internet access. "Rescue current wallpapers" asks for All files access and photo access because Android 14 and newer won't hand out the current wallpaper otherwise. Both are only for that one button: photo access is handed back right after and you can switch the other one off again.

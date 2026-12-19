@@ -1,0 +1,1 @@
+First public release: lock screen and power menu for Fingertip Launcher.

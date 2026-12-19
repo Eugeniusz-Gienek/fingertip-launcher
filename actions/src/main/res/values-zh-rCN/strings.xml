@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_service_description">让 Fingertip Launcher 在你要求时（通过手势、双击或主屏幕上的项目）锁定屏幕或打开电源菜单。它不接收任何事件，也看不到屏幕上的任何内容；按下这两个按键就是它做的全部事情，而且只有 Fingertip Launcher 能要求它这样做。指纹和人脸解锁照常可用。</string>
+</resources>

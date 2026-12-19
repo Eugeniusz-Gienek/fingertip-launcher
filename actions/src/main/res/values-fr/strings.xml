@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_service_description">Permet à Fingertip Launcher de verrouiller l\'écran et d\'ouvrir le menu Marche/Arrêt quand vous le demandez (par un geste, un double appui ou un élément de l\'écran d\'accueil). Il ne reçoit aucun événement et ne voit rien à l\'écran ; appuyer sur ces deux boutons est tout ce qu\'il fait, et seul Fingertip Launcher peut le lui demander. Le déverrouillage par empreinte et par visage continue de fonctionner.</string>
+</resources>

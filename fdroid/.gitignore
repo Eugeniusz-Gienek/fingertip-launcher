@@ -1,0 +1,9 @@
+# Made by build-repo.sh and fdroid update
+/repo/
+/archive/
+/metadata/
+/srclibs/
+/tmp/
+/stats/
+/icon.png
+/keystore.p12

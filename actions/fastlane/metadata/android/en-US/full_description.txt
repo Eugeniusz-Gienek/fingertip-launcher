@@ -1,0 +1,5 @@
+Small helper for Fingertip Launcher. Android only lets apps lock the screen or open the power menu through an accessibility service, so that part lives here and the launcher itself needs no special permissions.
+
+The service listens to no events and can't see anything on your screen. It presses the lock button or opens the power menu when Fingertip Launcher asks, and only Fingertip Launcher can ask. Fingerprint and face unlock keep working. No internet, no screens, nothing to set up apart from switching the service on.
+
+If the switch is greyed out ("restricted setting", common for apps not from Google Play): open the app info, tap the ⋮ menu, choose "Allow restricted settings", then try again.

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Fingertip Actions: an optional plugin that lets Fingertip Launcher lock the screen.
+    It holds the one sensitive thing (an accessibility service), so the launcher itself
+    needs no special permissions. No INTERNET permission, no screen, no settings.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- to recognise the launcher when it asks for a lock -->
+    <queries>
+        <package android:name="io.github.eugeniusz_gienek.fingertip" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name">
+
+        <!-- Off until you switch it on in Android's accessibility settings. -->
+        <service
+            android:name=".LockService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/lock_service" />
+        </service>
+
+        <!-- The launcher binds here to ask for a lock; any other caller is ignored. -->
+        <service
+            android:name=".LockRequestService"
+            android:exported="true" />
+    </application>
+</manifest>

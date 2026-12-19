@@ -1,0 +1,20 @@
+# fdroidserver configuration for the F-Droid repository on GitHub Pages.
+# Used by .github/workflows/fdroid-repo.yml. The keystore and its password
+# come from repository secrets and are never committed.
+
+repo_url: https://eugeniusz-gienek.github.io/fingertip-launcher/fdroid/repo
+repo_name: Fingertip Launcher
+repo_icon: icon.png
+repo_description: >-
+  Fingertip Launcher and its Fingertip Actions plugin. The same APKs as on
+  the GitHub releases page, signed by the developer.
+
+# Only the newest releases are kept, no archive.
+archive_older: 0
+
+repo_keyalias: repokey
+keystore: keystore.p12
+keystorepass:
+  env: FDROID_REPO_PASSWORD
+keypass:
+  env: FDROID_REPO_PASSWORD

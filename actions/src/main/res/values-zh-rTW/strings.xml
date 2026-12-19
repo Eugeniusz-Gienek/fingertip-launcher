@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_service_description">讓 Fingertip Launcher 在你要求時（透過手勢、輕觸兩下或主畫面上的項目）鎖定螢幕或開啟電源選單。它不會接收任何事件，也看不到螢幕上的任何內容；按下這兩個按鈕就是它做的全部事情，而且只有 Fingertip Launcher 能要求它這麼做。指紋和人臉解鎖仍可正常使用。</string>
+</resources>

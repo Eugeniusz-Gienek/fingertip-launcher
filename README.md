@@ -1,0 +1,146 @@
+[![Build](https://github.com/Eugeniusz-Gienek/fingertip-launcher/actions/workflows/build.yml/badge.svg)](https://github.com/Eugeniusz-Gienek/fingertip-launcher/actions/workflows/build.yml)
+
+# Fingertip Launcher
+
+<img src="fastlane/metadata/android/en-US/images/icon.png" width="96" align="right" alt="icon">
+
+A text-first Android home screen. Big clock on top, the apps I actually use underneath, swipe up
+for the rest and just start typing. That's pretty much it.
+
+I built it because the launcher I used before was closed source and kept doing small annoying
+things (opening an app when the search had one match left, forgetting my app names after
+updates). So this one does exactly what you tell it and nothing on its own.
+
+No ads, no account, no tracking. It doesn't even have the internet permission.
+
+<p>
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" width="160" alt="Home screen">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" width="160" alt="All apps with the A–Z strip">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" width="160" alt="Wallpaper library">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" width="160" alt="Gestures">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.png" width="160" alt="Launcher actions">
+</p>
+
+## What's in it
+
+- Clock and date. Tap the clock for alarms, the date for your calendar, next alarm underneath
+- Your own list of apps on the home screen, your order, your names. Updates don't reset them
+- Swipe up: all apps A to Z, keyboard already open, type to filter. Search skips dashes and
+  spaces so "tmo" finds T-Mobile. It never launches anything by itself
+- A–Z strip beside the list to jump around (can be turned off)
+- Icons are optional: original colours or monochrome (uses the app's themed icon when it has
+  one), left or right of the name, your own picture per app
+- Optional bottom bar of icons
+- Gestures: swipe up / down / left / right, double-tap, tap on clock or date. Each one opens an
+  app, runs a launcher action or does nothing
+- Launcher actions that sit on the home screen or the bottom bar like apps: all apps,
+  notifications, quick settings, lock screen, power menu, alarms, calendar, launcher settings
+- App shortcuts on top of an app's long-press menu, hidden apps
+- Wallpaper library. Every wallpaper you set through the launcher is kept as a copy so you never
+  have to hunt for that one picture again. There's a small crop and scale editor shaped like
+  your screen (zoom out for bars in any colour, overlay the home screen to see how it'll look)
+- "Rescue current wallpapers" copies the wallpapers that are set right now into the library
+- Colours (automatic from the wallpaper, or your own), sizes for everything, clock and date
+  formats, alignment
+- An About page with a CPU-Z style "This device" page, because why not
+- Export and import of your whole setup, icon pictures included
+- Long-press empty space for everything else. Every menu has Back at the top and the back
+  gesture goes one step up
+
+## Fingertip Actions (the plugin)
+
+Locking the screen and opening the power menu need a small separate app in `actions/`.
+Android only allows those through an accessibility service and Play Protect gets nervous about
+sideloaded apps that have one, so I kept it out of the launcher. Its service listens to no
+events and can't read the screen, and it only takes orders from Fingertip Launcher (checked by
+package name, so it works even when the two are signed differently). Without the plugin the
+launcher works fine and tells you what to install if you ask for a lock.
+
+## Permissions, honestly
+
+- No internet
+- `REQUEST_DELETE_PACKAGES`: so "Uninstall" in the long-press menu can ask Android to do it
+- `SET_WALLPAPER`, `EXPAND_STATUS_BAR`: what they say
+- `MANAGE_EXTERNAL_STORAGE` and `READ_MEDIA_IMAGES`: only for "Rescue current wallpapers".
+  Android 14+ shows an app the current wallpaper only with both (the docs mention only the
+  first one, the phone checks both). Both are off until you allow them, photo access is handed
+  back right after the copy and the launcher reminds you to switch All files access off again
+
+## Translations
+
+The launcher follows your phone's language, or you can pick one just for it (Android 13+).
+Most translations are machine made, so if something sounds off in your language a PR is very
+welcome.
+
+## Download
+
+APKs are attached to the [releases](https://github.com/Eugeniusz-Gienek/fingertip-launcher/releases):
+the launcher, and Fingertip Actions if you want lock / power menu. Android 13 or newer.
+[Obtainium](https://github.com/ImranR98/Obtainium) can follow the releases for you so you don't
+have to check that page:
+
+[<img src=".github/badges/obtainium.png" alt="Get it on Obtainium" height="48">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.eugeniusz_gienek.fingertip%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FEugeniusz-Gienek%2Ffingertip-launcher%22%2C%22author%22%3A%22Eugeniusz-Gienek%22%2C%22name%22%3A%22Fingertip%20Launcher%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22fingertip-launcher%5C%22%2C%5C%22includePrereleases%5C%22%3Afalse%7D%22%7D)
+[<img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="72">](https://eugeniusz-gienek.github.io/fingertip-launcher/fdroid/repo?fingerprint=C999584EADFD131230D4F513F1496D2922AF21FD23FB5091BBE56EF3BE7CDBDF)
+
+The Obtainium button adds the launcher. For the plugin there's
+[a second one](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.eugeniusz_gienek.fingertip.actions%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FEugeniusz-Gienek%2Ffingertip-launcher%22%2C%22author%22%3A%22Eugeniusz-Gienek%22%2C%22name%22%3A%22Fingertip%20Actions%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22fingertip-actions%5C%22%2C%5C%22includePrereleases%5C%22%3Afalse%7D%22%7D).
+
+There's also an F-Droid repository with the same APKs (both apps), for F-Droid and the other apps
+that read F-Droid repos. [Open it on your phone](https://eugeniusz-gienek.github.io/fingertip-launcher/fdroid/repo?fingerprint=C999584EADFD131230D4F513F1496D2922AF21FD23FB5091BBE56EF3BE7CDBDF), or add it in the app under
+Settings → Repositories:
+
+```
+https://eugeniusz-gienek.github.io/fingertip-launcher/fdroid/repo?fingerprint=C999584EADFD131230D4F513F1496D2922AF21FD23FB5091BBE56EF3BE7CDBDF
+```
+
+The **Development build** pre-release is whatever is on `main` right now, just for trying things
+out. Same signing key as the releases, so you can switch between them without losing your setup.
+
+## Checking the APK
+
+All release APKs (launcher and plugin) are signed with the same key. To check one with
+[AppVerifier](https://github.com/soupslurpr/AppVerifier), copy this:
+
+```
+io.github.eugeniusz_gienek.fingertip
+SIGNING_CERT_COLONS
+```
+
+(for the plugin it's `io.github.eugeniusz_gienek.fingertip.actions` with the same digest)
+
+Or on a computer: `apksigner verify --print-certs fingertip-*.apk` should show the SHA-256 digest
+`SIGNING_CERT_SHA256`.
+
+## Building
+
+JDK 17+ and the Android SDK (`ANDROID_HOME` set):
+
+```sh
+./gradlew testDebugUnitTest   # tests, in a simulated Android
+./gradlew assembleRelease     # unsigned release APKs
+```
+
+Release signing comes from environment variables (`SIGNING_KEYSTORE`, `SIGNING_STORE_PASSWORD`,
+`SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`). Without them you just get unsigned APKs. CI reads
+them from repository secrets; the key itself never goes in the repo.
+
+To release: bump `versionCode` / `versionName` in `app/build.gradle.kts` (and in
+`actions/build.gradle.kts` if the plugin changed), add
+`fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, then tag `v<versionName>` and push
+the tag.
+
+## Bugs and ideas
+
+Please open an [issue](https://github.com/Eugeniusz-Gienek/fingertip-launcher/issues).
+
+## Privacy
+
+Nothing is collected or sent anywhere, the launcher has no internet access at all. Details in
+[PRIVACY.md](PRIVACY.md).
+
+## Licence
+
+GPL-3.0-or-later, see [LICENSE](LICENSE).
+
+Bundled: Poppins font (SIL Open Font License, `app/src/main/assets/licences/OFL.txt`) and Material
+Symbols for the menu icons (Apache License 2.0, `app/src/main/assets/licences/Apache-2.0.txt`).

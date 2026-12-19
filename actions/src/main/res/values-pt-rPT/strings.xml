@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_service_description">Permite que o Fingertip Launcher bloqueie o ecrã e abra o menu ligar/desligar quando lhe pedir (com um gesto, um toque duplo ou um item do ecrã principal). Não recebe nenhum evento e não vê nada no ecrã; premir esses dois botões é tudo o que faz, e só o Fingertip Launcher lho pode pedir. O desbloqueio por impressão digital e pelo rosto continua a funcionar.</string>
+</resources>

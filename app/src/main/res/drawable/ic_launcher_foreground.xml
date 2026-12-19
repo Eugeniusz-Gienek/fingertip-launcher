@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An index fingertip pointing up, the tap rippling out around it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateY="3">
+        <path
+            android:pathData="M44,112 L44,52 a10,10 0 0 1 20,0 L64,112"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M49,62 L49,53 a5,5 0 0 1 10,0 L59,62"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.9"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeAlpha="0.7" />
+        <path
+            android:pathData="M39.3,39.5 a17,17 0 0 1 29.4,0"
+            android:strokeColor="#7FE3EE"
+            android:strokeWidth="2.4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M33.2,35.6 a24.5,24.5 0 0 1 41.6,0"
+            android:strokeColor="#7FE3EE"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeAlpha="0.55" />
+    </group>
+</vector>

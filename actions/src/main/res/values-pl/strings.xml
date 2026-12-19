@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_service_description">Pozwala Fingertip Launcherowi zablokować ekran i otworzyć menu zasilania, gdy o to poprosisz (gestem, podwójnym dotknięciem lub elementem na ekranie głównym). Nie odbiera żadnych zdarzeń i nie widzi niczego na ekranie; naciśnięcie tych dwóch przycisków to wszystko, co robi, i tylko Fingertip Launcher może go o to poprosić. Odblokowanie odciskiem palca i twarzą działa dalej.</string>
+</resources>

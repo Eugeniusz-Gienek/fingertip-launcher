@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Fingertip Actions</string>
+    <string name="lock_service_description">Lets Fingertip Launcher lock the screen and open the power menu when you ask it to (with a gesture, a double-tap or a home screen item). It receives no events and can\'t see anything on the screen; pressing those two buttons is all it does, and only Fingertip Launcher can ask it to. Fingerprint and face unlock keep working.</string>
+</resources>

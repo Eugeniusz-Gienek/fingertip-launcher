@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_service_description">Umožňuje Fingertip Launcheru zamknout obrazovku a otevřít nabídku napájení, když o to požádáte (gestem, dvojitým klepnutím nebo položkou na ploše). Nepřijímá žádné události a na obrazovce nic nevidí; stisknutí těchto dvou tlačítek je vše, co dělá, a požádat ho o to může jen Fingertip Launcher. Odemykání otiskem prstu a obličejem dál funguje.</string>
+</resources>

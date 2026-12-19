@@ -1,0 +1,20 @@
+# Privacy
+
+Fingertip Launcher and Fingertip Actions don't collect anything and don't send anything anywhere.
+Neither app has the internet permission, so they couldn't even if they wanted to.
+
+What stays on your phone, inside the launcher's own storage:
+
+- your setup (home list, names, gestures, look)
+- your custom icon pictures
+- the wallpaper library: copies of the wallpapers you set through the launcher, added yourself, or
+  rescued
+
+Export writes your setup to a file you choose, and "Save to Pictures" puts wallpapers into your
+Pictures folder. Nothing else leaves the launcher. Uninstalling it removes everything above.
+
+Fingertip Actions has an accessibility service because that's the only way Android lets an app lock
+the screen or open the power menu. It listens to no events and can't see what's on the screen, and
+it only does something when Fingertip Launcher asks it to.
+
+The permissions and why each one is there are listed in the [README](README.md#permissions-honestly).
