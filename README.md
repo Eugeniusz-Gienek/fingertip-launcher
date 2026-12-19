@@ -81,17 +81,17 @@ the launcher, and Fingertip Actions if you want lock / power menu. Android 13 or
 have to check that page:
 
 [<img src=".github/badges/obtainium.png" alt="Get it on Obtainium" height="48">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.eugeniusz_gienek.fingertip%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FEugeniusz-Gienek%2Ffingertip-launcher%22%2C%22author%22%3A%22Eugeniusz-Gienek%22%2C%22name%22%3A%22Fingertip%20Launcher%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22fingertip-launcher%5C%22%2C%5C%22includePrereleases%5C%22%3Afalse%7D%22%7D)
-[<img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="72">](https://eugeniusz-gienek.github.io/fingertip-launcher/fdroid/repo?fingerprint=C999584EADFD131230D4F513F1496D2922AF21FD23FB5091BBE56EF3BE7CDBDF)
+[<img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="72">](https://eugeniusz-gienek.github.io/fingertip-launcher/fdroid/repo?fingerprint=6384C1795DAD8E51619A4583DD677FFD650CECEC9FACC83977D9B636E6C41F9E)
 
 The Obtainium button adds the launcher. For the plugin there's
 [a second one](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.eugeniusz_gienek.fingertip.actions%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FEugeniusz-Gienek%2Ffingertip-launcher%22%2C%22author%22%3A%22Eugeniusz-Gienek%22%2C%22name%22%3A%22Fingertip%20Actions%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%5C%22fingertip-actions%5C%22%2C%5C%22includePrereleases%5C%22%3Afalse%7D%22%7D).
 
 There's also an F-Droid repository with the same APKs (both apps), for F-Droid and the other apps
-that read F-Droid repos. [Open it on your phone](https://eugeniusz-gienek.github.io/fingertip-launcher/fdroid/repo?fingerprint=C999584EADFD131230D4F513F1496D2922AF21FD23FB5091BBE56EF3BE7CDBDF), or add it in the app under
+that read F-Droid repos. [Open it on your phone](https://eugeniusz-gienek.github.io/fingertip-launcher/fdroid/repo?fingerprint=6384C1795DAD8E51619A4583DD677FFD650CECEC9FACC83977D9B636E6C41F9E), or add it in the app under
 Settings → Repositories:
 
 ```
-https://eugeniusz-gienek.github.io/fingertip-launcher/fdroid/repo?fingerprint=C999584EADFD131230D4F513F1496D2922AF21FD23FB5091BBE56EF3BE7CDBDF
+https://eugeniusz-gienek.github.io/fingertip-launcher/fdroid/repo?fingerprint=6384C1795DAD8E51619A4583DD677FFD650CECEC9FACC83977D9B636E6C41F9E
 ```
 
 The **Development build** pre-release is whatever is on `main` right now, just for trying things
