@@ -128,7 +128,7 @@ them from repository secrets; the key itself never goes in the repo.
 To release: bump `versionCode` / `versionName` in `app/build.gradle.kts` (and in
 `actions/build.gradle.kts` if the plugin changed), add
 `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, then tag `v<versionName>` and push
-the tag.
+the tag (or publish a release with that tag on the Releases page; CI attaches the APKs).
 
 ## Bugs and ideas
 

@@ -1,8 +1,9 @@
 # Tests on every push and pull request.
 #
 # Pushes to main: signed APKs as one rolling pre-release, "Development build" (tag dev), replaced
-# every time. Releases: push a tag like v1.0.0 (it has to match versionName in app/build.gradle.kts);
-# the APKs are attached to a GitHub release with the notes from
+# every time. Releases: push a tag like v1.0.0 (it has to match versionName in app/build.gradle.kts),
+# or publish a release with that new tag on GitHub's Releases page; either way the APKs are attached
+# to the release, with the notes (if none were written) from
 # fastlane/metadata/android/en-US/changelogs/<versionCode>.txt, and fdroid-repo.yml then puts them
 # into the F-Droid repository on GitHub Pages.
 #
@@ -102,7 +103,16 @@ jobs:
           if [ "$TAG" != "v$VERSION" ]; then echo "Tag $TAG doesn't match versionName $VERSION"; exit 1; fi
           CODE=$(grep -oP 'launcherVersionCode = \K[0-9]+' app/build.gradle.kts)
           NOTES="fastlane/metadata/android/en-US/changelogs/$CODE.txt"
-          gh release create "$TAG" out/*.apk --title "Fingertip Launcher $VERSION" --notes-file "$NOTES" --verify-tag --latest
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Made by hand on GitHub (Releases → Draft a new release): attach the APKs, and use the
+            # changelog as notes unless something was written there already.
+            gh release upload "$TAG" out/*.apk --clobber
+            if [ -z "$(gh release view "$TAG" --json body --jq .body)" ]; then
+              gh release edit "$TAG" --notes-file "$NOTES"
+            fi
+          else
+            gh release create "$TAG" out/*.apk --title "Fingertip Launcher $VERSION" --notes-file "$NOTES" --verify-tag --latest
+          fi
 
       # Every push to main: one rolling pre-release with the newest build, replaced each time.
       - name: Publish development build
