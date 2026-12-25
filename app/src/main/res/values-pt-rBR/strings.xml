@@ -307,13 +307,11 @@
     <string name="mon_need_text">O Android não deixa um app ver o que os outros consomem, mas deixa o adb. O ajudante é uma pequena parte deste launcher que roda com as permissões do adb: mostra CPU, RAM e serviços por app, lembra dos últimos 5 minutos e pode parar apps. Ele nunca acessa a internet e some quando o celular reinicia.</string>
     <string name="mon_via_computer">Iniciar pelo computador</string>
     <string name="mon_via_shizuku">Iniciar com o Shizuku</string>
-    <string name="mon_shizuku_missing">O Shizuku não está instalado neste celular. É um app separado que pode dar a outros apps as permissões do adb.</string>
-    <string name="mon_shizuku_off">O Shizuku está instalado, mas não está rodando. Inicie-o lá e depois volte aqui.</string>
-    <string name="mon_shizuku_denied">O Shizuku não permitiu. Você pode mudar isso na lista de apps do Shizuku.</string>
+    <string name="mon_shizuku_denied">O Shizuku não permitiu. Tente de novo ou abra o Shizuku → “Gerenciador de aplicativos” e ative o Fingertip Launcher lá.</string>
     <string name="mon_open_shizuku">Abrir o Shizuku</string>
     <string name="mon_starting">Iniciando o ajudante…</string>
-    <string name="mon_start_failed">O ajudante não iniciou.</string>
-    <string name="mon_computer_text">Ative a depuração USB (configurações do Android → Opções do desenvolvedor), conecte o celular a um computador com adb e execute lá:</string>
+    <string name="mon_start_failed">O ajudante não iniciou. Tente de novo. Se não ajudar, pare o Shizuku e inicie-o outra vez, ou inicie o ajudante pelo computador.</string>
+    <string name="mon_computer_text">Conecte o celular a um computador com adb e execute lá:</string>
     <string name="mon_computer_after">Quando aparecer que o ajudante está rodando, você pode desconectar o celular. Deixe a depuração USB ativada: desativá-la encerra o ajudante.</string>
     <string name="mon_computer_tip">Se ele encerrar quando você desconectar o celular: Opções do desenvolvedor → Configuração USB padrão → Sem transferência de dados.</string>
     <string name="mon_share">Compartilhar</string>
@@ -321,4 +319,20 @@
     <string name="mon_helper">Ajudante</string>
     <string name="mon_helper_explain">Ele observa em segundo plano para que os últimos 5 minutos estejam lá quando você precisar. Termina sozinho quando o celular reinicia.</string>
     <string name="mon_helper_stop">Parar o ajudante</string>
+    <string name="mon_sz_intro">O Shizuku é um app gratuito que pode emprestar as permissões do adb a outros apps. Funciona só com o celular, sem computador.</string>
+    <string name="mon_sz_install">Instalar o Shizuku</string>
+    <string name="mon_sz_start">Iniciar o Shizuku</string>
+    <string name="mon_sz_start_how">Conecte-se ao Wi-Fi, abra o Shizuku e procure “Começar pela Depuração via Wireless”. Toque primeiro em “Pareamento” (só na primeira vez, o Shizuku orienta você), depois em “Começar”, e volte aqui.</string>
+    <string name="mon_sz_allow">Permitir o Fingertip Launcher</string>
+    <string name="mon_sz_allow_how">O Shizuku só pergunta uma vez. Depois disso o ajudante inicia sozinho sempre que o Shizuku estiver rodando.</string>
+    <string name="mon_sz_allow_button">Permitir e iniciar</string>
+    <string name="mon_dev_off">As opções do desenvolvedor ainda estão ocultas neste celular. Abra “Sobre o telefone” e toque sete vezes em “Número da versão” para ativá-las.</string>
+    <string name="mon_about_phone">Sobre o telefone</string>
+    <string name="mon_usb_off">A depuração USB está desativada. Ative-a nas opções do desenvolvedor.</string>
+    <string name="mon_dev_open">Opções do desenvolvedor</string>
+    <string name="mon_get_adb">Ainda não tem adb no computador? Ele faz parte do Android Platform Tools: %1$s</string>
+    <string name="mon_try_again">Tentar de novo</string>
+    <string name="mon_stop_fix">Nas informações do app você pode forçar a parada, limitar o uso da bateria, desativá-lo ou desinstalá-lo.</string>
+    <string name="plugin_unreachable_fix">Tente desativar e ativar de novo o serviço de acessibilidade dele.</string>
+    <string name="gesture_choose">Escolher outro</string>
 </resources>

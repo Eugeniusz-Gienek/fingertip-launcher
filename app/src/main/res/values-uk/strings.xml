@@ -307,13 +307,11 @@
     <string name="mon_need_text">Android не дозволяє застосунку бачити, скільки споживають інші, але дозволяє це через adb. Помічник — це невелика частина цього лаунчера, що працює з правами adb: показує CPU, RAM і служби кожного застосунку, пам’ятає останні 5 хвилин і може зупиняти застосунки. Він ніколи не виходить в інтернет і зникає після перезапуску телефона.</string>
     <string name="mon_via_computer">Запустити з комп’ютера</string>
     <string name="mon_via_shizuku">Запустити через Shizuku</string>
-    <string name="mon_shizuku_missing">На цьому телефоні немає Shizuku. Це окремий застосунок, який може надавати іншим права adb.</string>
-    <string name="mon_shizuku_off">Shizuku встановлено, але не запущено. Запустіть його там і поверніться сюди.</string>
-    <string name="mon_shizuku_denied">Shizuku не дозволив. Це можна змінити у списку застосунків Shizuku.</string>
+    <string name="mon_shizuku_denied">Shizuku не дозволив. Спробуйте ще раз або відкрийте Shizuku → «Авторизовані додатки» й увімкніть там Fingertip Launcher.</string>
     <string name="mon_open_shizuku">Відкрити Shizuku</string>
     <string name="mon_starting">Запускаю помічника…</string>
-    <string name="mon_start_failed">Помічник не запустився.</string>
-    <string name="mon_computer_text">Увімкніть налагодження USB (налаштування Android → Параметри розробника), під’єднайте телефон до комп’ютера з adb і виконайте там:</string>
+    <string name="mon_start_failed">Помічник не запустився. Спробуйте ще раз. Якщо не допоможе, зупиніть Shizuku і запустіть знову або запустіть помічника з комп’ютера.</string>
+    <string name="mon_computer_text">Під’єднайте телефон до комп’ютера з adb і виконайте там:</string>
     <string name="mon_computer_after">Коли з’явиться повідомлення, що помічник працює, телефон можна від’єднати. Залиште налагодження USB увімкненим: якщо його вимкнути, помічник завершиться.</string>
     <string name="mon_computer_tip">Якщо він завершується, коли від’єднуєте телефон: Параметри розробника → Конфігурація USB за умовчанням → Без перенесення даних.</string>
     <string name="mon_share">Поділитися</string>
@@ -321,4 +319,20 @@
     <string name="mon_helper">Помічник</string>
     <string name="mon_helper_explain">Він спостерігає у фоні, щоб останні 5 хвилин були під рукою, коли знадобляться. Сам завершується після перезапуску телефона.</string>
     <string name="mon_helper_stop">Зупинити помічника</string>
+    <string name="mon_sz_intro">Shizuku — безкоштовний застосунок, який може позичати іншим права adb. Він працює на самому телефоні, комп’ютер не потрібен.</string>
+    <string name="mon_sz_install">Встановити Shizuku</string>
+    <string name="mon_sz_start">Запустити Shizuku</string>
+    <string name="mon_sz_start_how">Під’єднайтеся до Wi-Fi, відкрийте Shizuku і знайдіть «Запуск за допомогою налагоджування через Wi-Fi». Спершу торкніться «Парування» (лише першого разу, Shizuku проведе вас крок за кроком), потім «Запуск» і поверніться сюди.</string>
+    <string name="mon_sz_allow">Дозволити Fingertip Launcher</string>
+    <string name="mon_sz_allow_how">Shizuku запитає лише раз. Далі помічник запускатиметься сам, щойно працює Shizuku.</string>
+    <string name="mon_sz_allow_button">Дозволити й запустити</string>
+    <string name="mon_dev_off">Параметри розробника на цьому телефоні ще приховано. Відкрийте «Про телефон» і сім разів торкніться «Номер складання», щоб їх увімкнути.</string>
+    <string name="mon_about_phone">Про телефон</string>
+    <string name="mon_usb_off">Налагодження USB вимкнено. Увімкніть його в параметрах розробника.</string>
+    <string name="mon_dev_open">Параметри розробника</string>
+    <string name="mon_get_adb">На комп’ютері ще немає adb? Він входить до Android Platform Tools: %1$s</string>
+    <string name="mon_try_again">Спробувати ще раз</string>
+    <string name="mon_stop_fix">У розділі «Про застосунок» можна зупинити його примусово, обмежити використання акумулятора, вимкнути або видалити.</string>
+    <string name="plugin_unreachable_fix">Спробуйте вимкнути й знову ввімкнути його службу спеціальних можливостей.</string>
+    <string name="gesture_choose">Вибрати інший</string>
 </resources>

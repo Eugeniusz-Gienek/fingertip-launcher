@@ -307,13 +307,11 @@
     <string name="mon_need_text">O Android não deixa uma app ver o que as outras consomem, mas deixa o adb. O ajudante é uma pequena parte deste launcher que corre com as permissões do adb: mostra CPU, RAM e serviços por app, lembra-se dos últimos 5 minutos e pode parar apps. Nunca acede à internet e desaparece quando o telemóvel reinicia.</string>
     <string name="mon_via_computer">Iniciar a partir de um computador</string>
     <string name="mon_via_shizuku">Iniciar com o Shizuku</string>
-    <string name="mon_shizuku_missing">O Shizuku não está instalado neste telemóvel. É uma app à parte que pode dar a outras apps as permissões do adb.</string>
-    <string name="mon_shizuku_off">O Shizuku está instalado, mas não está a correr. Inicie-o lá e depois volte aqui.</string>
-    <string name="mon_shizuku_denied">O Shizuku não permitiu. Pode mudar isso na lista de apps do Shizuku.</string>
+    <string name="mon_shizuku_denied">O Shizuku não permitiu. Tente novamente ou abra o Shizuku → “Gerenciamento de aplicativos” e ative lá o Fingertip Launcher.</string>
     <string name="mon_open_shizuku">Abrir o Shizuku</string>
     <string name="mon_starting">A iniciar o ajudante…</string>
-    <string name="mon_start_failed">O ajudante não arrancou.</string>
-    <string name="mon_computer_text">Ative a depuração USB (definições do Android → Opções de programador), ligue o telemóvel a um computador com adb e execute lá:</string>
+    <string name="mon_start_failed">O ajudante não arrancou. Tente novamente. Se não ajudar, pare o Shizuku e volte a iniciá-lo, ou inicie o ajudante a partir de um computador.</string>
+    <string name="mon_computer_text">Ligue o telemóvel a um computador com adb e execute lá:</string>
     <string name="mon_computer_after">Quando disser que o ajudante está a correr, pode desligar o telemóvel do computador. Deixe a depuração USB ativada: desativá-la termina o ajudante.</string>
     <string name="mon_computer_tip">Se terminar quando desligar o telemóvel do computador: Opções de programador → Configuração USB predefinida → Sem transferência de dados.</string>
     <string name="mon_share">Partilhar</string>
@@ -321,4 +319,20 @@
     <string name="mon_helper">Ajudante</string>
     <string name="mon_helper_explain">Observa em segundo plano para que os últimos 5 minutos estejam lá quando precisar. Termina sozinho quando o telemóvel reinicia.</string>
     <string name="mon_helper_stop">Parar o ajudante</string>
+    <string name="mon_sz_intro">O Shizuku é uma app gratuita que pode emprestar as permissões do adb a outras apps. Funciona só com o telemóvel, sem computador.</string>
+    <string name="mon_sz_install">Instalar o Shizuku</string>
+    <string name="mon_sz_start">Iniciar o Shizuku</string>
+    <string name="mon_sz_start_how">Ligue-se ao Wi-Fi, abra o Shizuku e procure “Iniciar via depuração sem fio”. Toque primeiro em “Emparelhamento” (só da primeira vez, o Shizuku orienta-o), depois em “Iniciar”, e volte aqui.</string>
+    <string name="mon_sz_allow">Permitir o Fingertip Launcher</string>
+    <string name="mon_sz_allow_how">O Shizuku só pergunta uma vez. Depois disso o ajudante arranca sozinho sempre que o Shizuku estiver a correr.</string>
+    <string name="mon_sz_allow_button">Permitir e iniciar</string>
+    <string name="mon_dev_off">As opções de programador ainda estão ocultas neste telemóvel. Abra “Acerca do telemóvel” e toque sete vezes em “Número da compilação” para as ativar.</string>
+    <string name="mon_about_phone">Acerca do telemóvel</string>
+    <string name="mon_usb_off">A depuração USB está desativada. Ative-a nas opções de programador.</string>
+    <string name="mon_dev_open">Opções de programador</string>
+    <string name="mon_get_adb">Ainda não tem adb no computador? Faz parte das Android Platform Tools: %1$s</string>
+    <string name="mon_try_again">Tentar novamente</string>
+    <string name="mon_stop_fix">Nas informações da app pode forçar a paragem, limitar a utilização da bateria, desativá-la ou desinstalá-la.</string>
+    <string name="plugin_unreachable_fix">Experimente desativar e voltar a ativar o respetivo serviço de acessibilidade.</string>
+    <string name="gesture_choose">Escolher outra</string>
 </resources>

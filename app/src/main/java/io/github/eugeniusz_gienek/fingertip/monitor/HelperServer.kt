@@ -7,6 +7,7 @@ import android.os.Parcel
 import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
+import android.util.Log
 
 /**
  * The helper's working part: keeps the record going and answers the launcher, and only the
@@ -173,7 +174,10 @@ internal class HelperServer(
      * down: some apps get started again right away.
      */
     private fun stop(app: Int): Int {
+        val before = HashSet<Pair<Int, Long>>()
         val packages = synchronized(this) {
+            recorder.sample()
+            recorder.processes.filter { it.app == app }.mapTo(before) { it.pid to it.start }
             if (!identity(app, recorder.processes.filter { it.app == app }).canStop) return Protocol.REFUSED
             val all = sys.packages(app)
             // Several apps can share one uid: only the ones that are running.
@@ -183,11 +187,22 @@ internal class HelperServer(
         if (packages.isEmpty()) return Protocol.REFUSED
         val done = packages.count { sys.forceStop(it, app / Recorder.PER_USER) }
         if (done == 0) return Protocol.REFUSED
-        SystemClock.sleep(1500)
-        return synchronized(this) {
-            recorder.sample()
-            if (recorder.processes.any { it.app == app }) Protocol.CAME_BACK else Protocol.STOPPED
+        // Big apps take a moment to go, piece by piece. Gone means gone for a whole second; and only a
+        // process that wasn't there before says that the app has started again.
+        var quiet = 0
+        var left: List<Recorder.Known> = emptyList()
+        for (look in 1..STOP_LOOKS) {
+            SystemClock.sleep(STOP_PAUSE_MS)
+            left = synchronized(this) {
+                recorder.sample()
+                recorder.processes.filter { it.app == app }
+            }
+            quiet = if (left.isEmpty()) quiet + 1 else 0
+            if (quiet == 2) return Protocol.STOPPED
         }
+        if (left.isEmpty()) return Protocol.STOPPED
+        Log.i(SystemCalls.TAG, "stopped ${packages.joinToString()}, but there is " + left.joinToString { "${it.name} (${it.pid})" })
+        return if (left.any { (it.pid to it.start) !in before }) Protocol.CAME_BACK else Protocol.REFUSED
     }
 
     // ---------------------------------------------------------------- who is who
@@ -257,6 +272,9 @@ internal class HelperServer(
     }
 
     companion object {
+        private const val STOP_LOOKS = 10
+        private const val STOP_PAUSE_MS = 600L
+
         /** Android's uid ranges for sandboxed ad code and isolated processes. */
         private const val SANDBOX_FIRST = 20_000
         private const val SANDBOX_LAST = 29_999

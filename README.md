@@ -84,11 +84,13 @@ Then you can unplug the phone. Leave USB debugging on, switching it off ends the
 end it when the USB mode changes: Developer options → Default USB configuration → "No data transfer"
 helps, and on a Sony don't tap the USB dialog that pops up after plugging in.
 
-**With [Shizuku](https://github.com/RikkaApps/Shizuku)**, if you have it: tap "Start it with Shizuku" and
-allow it. After that the helper starts by itself whenever Shizuku runs.
+**With [Shizuku](https://github.com/RikkaApps/Shizuku)**, no computer needed: tap "Start it with Shizuku" and
+the launcher takes you through it, from where to install Shizuku to the last tap. After that the helper
+starts by itself whenever Shizuku runs.
 
-Either way it's gone after a restart of the phone (Shizuku can bring it back, the computer way means
-running the command again). Updating the launcher is fine, the helper restarts itself from the new
+Either way it's gone after a restart of the phone. The computer way means running the command again;
+Shizuku has to be started again too, but newer versions can do that on their own (Android 13+, on a
+Wi-Fi network you trust). Updating the launcher is fine, the helper restarts itself from the new
 version, and when you uninstall the launcher it ends too. It keeps the 5 minutes in memory only,
 writes nothing down, never goes online and talks to nobody but the launcher. Tap "Helper" at the top of
 the screen to stop it.

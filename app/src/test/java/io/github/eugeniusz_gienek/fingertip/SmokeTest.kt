@@ -507,7 +507,10 @@ class SmokeTest {
         assertEquals(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, shadowOf(activity).nextStartedActivity.action)
         controller.pause().resume()
         idle()
-        assertEquals(activity.getString(R.string.wp_rescue_still_off), ShadowToast.getTextOfLatestToast())
+        assertEquals(activity.getString(R.string.wp_rescue_still_off), shadowOf(latest()).message.toString())
+        latest().getButton(AlertDialog.BUTTON_POSITIVE).performClick() // straight back to that switch
+        idle()
+        assertEquals(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, shadowOf(activity).nextStartedActivity.action)
     }
 
     @Test
@@ -545,6 +548,18 @@ class SmokeTest {
     }
 
     @Test
+    fun problemsComeWithAWayOut() {
+        val activity = start()
+        // The app behind a gesture was uninstalled: choose another one, right there.
+        activity.runGesture("app:com.gone/.Main")
+        idle()
+        assertEquals(activity.getString(R.string.gesture_app_gone), shadowOf(latest()).message.toString())
+        latest().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        assertEquals(activity.getString(R.string.gestures_title), shadowOf(latest()).title.toString())
+    }
+
+    @Test
     fun rescueAsksForPhotoAccessToo() {
         val activity = start()
         shadowOf(activity.getSystemService(AppOpsManager::class.java)).setMode(
@@ -566,7 +581,10 @@ class SmokeTest {
         // Said no: nothing copied, and it says why.
         activity.onRequestPermissionsResult(request.requestCode, request.requestedPermissions, intArrayOf(PackageManager.PERMISSION_DENIED))
         idle()
-        assertEquals(activity.getString(R.string.wp_photos_denied), ShadowToast.getTextOfLatestToast())
+        assertEquals(activity.getString(R.string.wp_photos_denied), shadowOf(latest()).message.toString())
+        latest().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, shadowOf(activity).nextStartedActivity.action)
 
         // Said yes: the copy runs and the result shows up.
         shadowOf(activity.application).grantPermissions(android.Manifest.permission.READ_MEDIA_IMAGES)

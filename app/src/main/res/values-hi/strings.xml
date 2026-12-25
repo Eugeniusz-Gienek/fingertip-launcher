@@ -307,13 +307,11 @@
     <string name="mon_need_text">Android किसी ऐप को यह नहीं देखने देता कि दूसरे ऐप कितना इस्तेमाल करते हैं, पर adb को देखने देता है। सहायक इस लॉन्चर का एक छोटा हिस्सा है जो adb के अधिकारों से चलता है: यह हर ऐप का CPU, RAM और सेवाएँ दिखाता है, पिछले 5 मिनट याद रखता है और ऐप रोक सकता है। यह कभी इंटरनेट पर नहीं जाता और फ़ोन रीस्टार्ट होने पर हट जाता है।</string>
     <string name="mon_via_computer">कंप्यूटर से शुरू करें</string>
     <string name="mon_via_shizuku">Shizuku से शुरू करें</string>
-    <string name="mon_shizuku_missing">इस फ़ोन में Shizuku इंस्टॉल नहीं है। यह एक अलग ऐप है जो दूसरे ऐप को adb के अधिकार दे सकता है।</string>
-    <string name="mon_shizuku_off">Shizuku इंस्टॉल है पर चल नहीं रहा। उसे वहाँ शुरू करें, फिर यहाँ वापस आएँ।</string>
-    <string name="mon_shizuku_denied">Shizuku ने अनुमति नहीं दी। आप इसे Shizuku की ऐप सूची में बदल सकते हैं।</string>
+    <string name="mon_shizuku_denied">Shizuku ने अनुमति नहीं दी। फिर से कोशिश करें, या Shizuku → “Application management” खोलें और वहाँ Fingertip Launcher को चालू करें।</string>
     <string name="mon_open_shizuku">Shizuku खोलें</string>
     <string name="mon_starting">सहायक शुरू हो रहा है…</string>
-    <string name="mon_start_failed">सहायक शुरू नहीं हुआ।</string>
-    <string name="mon_computer_text">USB डीबगिंग चालू करें (Android सेटिंग → डेवलपर विकल्प), फ़ोन को adb वाले कंप्यूटर से जोड़ें और वहाँ यह चलाएँ:</string>
+    <string name="mon_start_failed">सहायक शुरू नहीं हुआ। फिर से कोशिश करें। इससे काम न बने तो Shizuku को रोककर फिर से शुरू करें, या सहायक को कंप्यूटर से शुरू करें।</string>
+    <string name="mon_computer_text">फ़ोन को adb वाले कंप्यूटर से जोड़ें और वहाँ यह चलाएँ:</string>
     <string name="mon_computer_after">जब लिखा आए कि सहायक चल रहा है, तो फ़ोन हटा सकते हैं। USB डीबगिंग चालू रहने दें: उसे बंद करने से सहायक बंद हो जाता है।</string>
     <string name="mon_computer_tip">अगर फ़ोन हटाते ही यह बंद हो जाए: डेवलपर विकल्प → डिफ़ॉल्ट USB कॉन्फ़िगरेशन → डेटा ट्रांसफ़र नहीं।</string>
     <string name="mon_share">शेयर करें</string>
@@ -321,4 +319,20 @@
     <string name="mon_helper">सहायक</string>
     <string name="mon_helper_explain">यह बैकग्राउंड में देखता रहता है ताकि ज़रूरत पड़ने पर पिछले 5 मिनट मौजूद हों। फ़ोन रीस्टार्ट होने पर यह अपने आप बंद हो जाता है।</string>
     <string name="mon_helper_stop">सहायक को रोकें</string>
+    <string name="mon_sz_intro">Shizuku एक मुफ़्त ऐप है जो दूसरे ऐप को adb के अधिकार उधार दे सकता है। यह सिर्फ़ फ़ोन पर चलता है, कंप्यूटर की ज़रूरत नहीं।</string>
+    <string name="mon_sz_install">Shizuku इंस्टॉल करें</string>
+    <string name="mon_sz_start">Shizuku शुरू करें</string>
+    <string name="mon_sz_start_how">वाई-फ़ाई से जुड़ें, Shizuku खोलें और “Start via Wireless debugging” ढूँढें। पहले “Pairing” पर टैप करें (सिर्फ़ पहली बार, Shizuku आपको हर कदम बताता है), फिर “Start” पर, और यहाँ वापस आएँ।</string>
+    <string name="mon_sz_allow">Fingertip Launcher को अनुमति दें</string>
+    <string name="mon_sz_allow_how">Shizuku सिर्फ़ एक बार पूछता है। उसके बाद जब भी Shizuku चल रहा हो, सहायक अपने आप शुरू हो जाता है।</string>
+    <string name="mon_sz_allow_button">अनुमति दें और शुरू करें</string>
+    <string name="mon_dev_off">इस फ़ोन में डेवलपर विकल्प अभी छिपे हुए हैं। उन्हें चालू करने के लिए “फ़ोन के बारे में जानकारी” खोलें और “बिल्ड नंबर” पर सात बार टैप करें।</string>
+    <string name="mon_about_phone">फ़ोन के बारे में जानकारी</string>
+    <string name="mon_usb_off">USB डीबगिंग बंद है। उसे डेवलपर विकल्प में चालू करें।</string>
+    <string name="mon_dev_open">डेवलपर विकल्प</string>
+    <string name="mon_get_adb">कंप्यूटर पर अभी adb नहीं है? वह Android Platform Tools का हिस्सा है: %1$s</string>
+    <string name="mon_try_again">फिर से कोशिश करें</string>
+    <string name="mon_stop_fix">ऐप की जानकारी में आप उसे ज़बरदस्ती रोक सकते हैं, उसका बैटरी इस्तेमाल सीमित कर सकते हैं, उसे बंद या अनइंस्टॉल कर सकते हैं।</string>
+    <string name="plugin_unreachable_fix">उसकी सुलभता सेवा को बंद करके फिर से चालू करके देखें।</string>
+    <string name="gesture_choose">दूसरा चुनें</string>
 </resources>

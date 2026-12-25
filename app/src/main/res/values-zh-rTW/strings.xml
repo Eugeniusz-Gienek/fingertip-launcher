@@ -307,13 +307,11 @@
     <string name="mon_need_text">Android 不允許應用程式查看其他應用程式的用量，但允許 adb 查看。小幫手是本桌面的一小部分，以 adb 的權限執行：顯示各應用程式的 CPU、記憶體與服務，記住最近 5 分鐘，並可停止應用程式。它從不連上網路，手機重新啟動後就會消失。</string>
     <string name="mon_via_computer">從電腦啟動</string>
     <string name="mon_via_shizuku">透過 Shizuku 啟動</string>
-    <string name="mon_shizuku_missing">這支手機未安裝 Shizuku。它是一個獨立的應用程式，可以將 adb 的權限授予其他應用程式。</string>
-    <string name="mon_shizuku_off">Shizuku 已安裝但未執行。請先在 Shizuku 中啟動，再回到這裡。</string>
-    <string name="mon_shizuku_denied">Shizuku 未允許。您可以在 Shizuku 的應用程式清單中變更。</string>
+    <string name="mon_shizuku_denied">Shizuku 未允許。請再試一次，或開啟 Shizuku →「應用程式管理」，在那裡開啟 Fingertip Launcher。</string>
     <string name="mon_open_shizuku">開啟 Shizuku</string>
     <string name="mon_starting">正在啟動小幫手…</string>
-    <string name="mon_start_failed">小幫手未能啟動。</string>
-    <string name="mon_computer_text">開啟 USB 偵錯（Android 設定 → 開發人員選項），將手機連接到裝有 adb 的電腦，並在電腦上執行：</string>
+    <string name="mon_start_failed">小幫手未能啟動。請再試一次。如果仍不行，請停止 Shizuku 後重新啟動，或從電腦啟動小幫手。</string>
+    <string name="mon_computer_text">將手機連接到裝有 adb 的電腦，並在電腦上執行：</string>
     <string name="mon_computer_after">當顯示小幫手正在執行時，即可拔除手機。請保持 USB 偵錯開啟：關閉它會結束小幫手。</string>
     <string name="mon_computer_tip">如果拔除手機後它就結束：開發人員選項 → 預設 USB 設定 → 不進行資料傳輸。</string>
     <string name="mon_share">分享</string>
@@ -321,4 +319,20 @@
     <string name="mon_helper">小幫手</string>
     <string name="mon_helper_explain">它在背景記錄，讓您需要時能看到最近 5 分鐘。手機重新啟動後會自動結束。</string>
     <string name="mon_helper_stop">停止小幫手</string>
+    <string name="mon_sz_intro">Shizuku 是一款免費應用程式，可以將 adb 的權限借給其他應用程式。只用手機即可，不需要電腦。</string>
+    <string name="mon_sz_install">安裝 Shizuku</string>
+    <string name="mon_sz_start">啟動 Shizuku</string>
+    <string name="mon_sz_start_how">連上 Wi-Fi，開啟 Shizuku，找到「透過無線偵錯啟動」。先輕觸「配對」（僅第一次需要，Shizuku 會逐步引導），再輕觸「啟動」，然後回到這裡。</string>
+    <string name="mon_sz_allow">允許 Fingertip Launcher</string>
+    <string name="mon_sz_allow_how">Shizuku 只會詢問一次。之後只要 Shizuku 正在執行，小幫手就會自動啟動。</string>
+    <string name="mon_sz_allow_button">允許並啟動</string>
+    <string name="mon_dev_off">這支手機的開發人員選項仍處於隱藏狀態。開啟「關於手機」，連續輕觸「版本號碼」七次即可開啟。</string>
+    <string name="mon_about_phone">關於手機</string>
+    <string name="mon_usb_off">USB 偵錯已關閉。請在開發人員選項中開啟。</string>
+    <string name="mon_dev_open">開發人員選項</string>
+    <string name="mon_get_adb">電腦上還沒有 adb？它包含在 Android Platform Tools 中：%1$s</string>
+    <string name="mon_try_again">再試一次</string>
+    <string name="mon_stop_fix">在應用程式資訊中，您可以強制停止、限制其電池用量、停用或解除安裝它。</string>
+    <string name="plugin_unreachable_fix">請嘗試關閉其無障礙服務，然後重新開啟。</string>
+    <string name="gesture_choose">選擇其他應用程式</string>
 </resources>

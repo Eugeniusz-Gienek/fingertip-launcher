@@ -308,13 +308,11 @@
     <string name="mon_need_text">Android doesn\'t let an app see what other apps use, but it lets adb. The helper is a small part of this launcher that runs with adb\'s rights: it shows CPU, RAM and services per app, remembers the last 5 minutes and can stop apps. It never goes online and is gone after the phone restarts.</string>
     <string name="mon_via_computer">Start it from a computer</string>
     <string name="mon_via_shizuku">Start it with Shizuku</string>
-    <string name="mon_shizuku_missing">Shizuku isn\'t installed on this phone. It\'s a separate app that can give other apps adb\'s rights.</string>
-    <string name="mon_shizuku_off">Shizuku is installed but not running. Start it there, then come back here.</string>
-    <string name="mon_shizuku_denied">Shizuku didn\'t allow it. You can change that in Shizuku\'s list of apps.</string>
+    <string name="mon_shizuku_denied">Shizuku didn\'t allow it. Try again, or open Shizuku → “Application management” and switch on Fingertip Launcher there.</string>
     <string name="mon_open_shizuku">Open Shizuku</string>
     <string name="mon_starting">Starting the helper…</string>
-    <string name="mon_start_failed">The helper didn\'t start.</string>
-    <string name="mon_computer_text">Switch on USB debugging (Android settings → Developer options), connect the phone to a computer with adb and run this there:</string>
+    <string name="mon_start_failed">The helper didn\'t start. Try again. If that doesn\'t help, stop Shizuku and start it again, or start the helper from a computer.</string>
+    <string name="mon_computer_text">Connect the phone to a computer with adb and run this there:</string>
     <string name="mon_computer_after">When it says the helper is running, you can unplug the phone. Leave USB debugging on: switching it off ends the helper.</string>
     <string name="mon_computer_tip">If it ends when you unplug the phone: Developer options → Default USB configuration → No data transfer.</string>
     <string name="mon_share">Share</string>
@@ -322,4 +320,20 @@
     <string name="mon_helper">Helper</string>
     <string name="mon_helper_explain">It watches in the background so the last 5 minutes are there when you need them. It ends by itself when the phone restarts.</string>
     <string name="mon_helper_stop">Stop the helper</string>
+    <string name="mon_sz_intro">Shizuku is a free app that can lend adb\'s rights to other apps. It works on the phone alone, no computer needed.</string>
+    <string name="mon_sz_install">Install Shizuku</string>
+    <string name="mon_sz_start">Start Shizuku</string>
+    <string name="mon_sz_start_how">Connect to Wi-Fi, open Shizuku and look for “Start via Wireless debugging”. Tap “Pairing” first (only needed once, Shizuku walks you through it), then “Start”, and come back here.</string>
+    <string name="mon_sz_allow">Allow Fingertip Launcher</string>
+    <string name="mon_sz_allow_how">Shizuku asks you once. From then on the helper starts by itself whenever Shizuku runs.</string>
+    <string name="mon_sz_allow_button">Allow and start</string>
+    <string name="mon_dev_off">Developer options are still hidden on this phone. Open “About phone” and tap “Build number” seven times to switch them on.</string>
+    <string name="mon_about_phone">About phone</string>
+    <string name="mon_usb_off">USB debugging is off. Switch it on in the developer options.</string>
+    <string name="mon_dev_open">Developer options</string>
+    <string name="mon_get_adb">No adb on the computer yet? It\'s part of Android\'s Platform Tools: %1$s</string>
+    <string name="mon_try_again">Try again</string>
+    <string name="mon_stop_fix">In App info you can force it to stop, limit its battery use, disable or uninstall it.</string>
+    <string name="plugin_unreachable_fix">Try switching its accessibility service off and on again.</string>
+    <string name="gesture_choose">Choose another</string>
 </resources>

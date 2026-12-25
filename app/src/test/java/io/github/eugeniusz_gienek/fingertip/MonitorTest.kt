@@ -2,11 +2,15 @@ package io.github.eugeniusz_gienek.fingertip
 
 import android.app.AlertDialog
 import android.app.Dialog
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
 import android.os.Looper
 import android.os.Parcel
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ListView
@@ -14,9 +18,11 @@ import android.widget.TextView
 import io.github.eugeniusz_gienek.fingertip.monitor.AppState
 import io.github.eugeniusz_gienek.fingertip.monitor.AppUsage
 import io.github.eugeniusz_gienek.fingertip.monitor.ColorSlots
+import io.github.eugeniusz_gienek.fingertip.monitor.Guide
 import io.github.eugeniusz_gienek.fingertip.monitor.HeatLog
 import io.github.eugeniusz_gienek.fingertip.monitor.HelperClient
 import io.github.eugeniusz_gienek.fingertip.monitor.HelperServer
+import io.github.eugeniusz_gienek.fingertip.monitor.HelperStarter
 import io.github.eugeniusz_gienek.fingertip.monitor.MonitorProvider
 import io.github.eugeniusz_gienek.fingertip.monitor.ProcFs
 import io.github.eugeniusz_gienek.fingertip.monitor.ProcessUsage
@@ -49,6 +55,7 @@ import org.robolectric.shadows.ShadowBinder
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowToast
 import java.io.File
+import java.time.Duration
 
 /**
  * "What's running" without a phone: reading /proc, the five-minute record, who may talk to whom, and
@@ -406,7 +413,7 @@ class MonitorTest {
     private fun waitFor(what: String, done: () -> Boolean) {
         val end = System.currentTimeMillis() + 20_000
         while (true) {
-            idle()
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) // the screen looks again every two seconds
             if (done()) return
             check(System.currentTimeMillis() < end) { "timed out waiting for $what" }
             Thread.sleep(25)
@@ -462,8 +469,96 @@ class MonitorTest {
         assertTrue(activity.getString(R.string.mon_helper) !in texts(d)) // nothing there to stop yet
         tapText(d, activity.getString(R.string.mon_via_computer))
         assertEquals(activity.getString(R.string.mon_via_computer), shadowOf(ShadowAlertDialog.getLatestAlertDialog()).title.toString())
-        tapText(d, activity.getString(R.string.mon_via_shizuku)) // not installed: says so
-        assertEquals(activity.getString(R.string.mon_shizuku_missing), shadowOf(ShadowAlertDialog.getLatestAlertDialog()).message.toString())
+        d.dismiss()
+        idle()
+    }
+
+    private fun popup(): AlertDialog = ShadowAlertDialog.getLatestAlertDialog()
+
+    private fun setting(key: String, on: Boolean) =
+        Settings.Global.putInt(RuntimeEnvironment.getApplication().contentResolver, key, if (on) 1 else 0)
+
+    private fun install(packageName: String, vararg opens: IntentFilter) {
+        val pm = shadowOf(RuntimeEnvironment.getApplication().packageManager)
+        val main = ComponentName(packageName, "$packageName.Main")
+        pm.addActivityIfNotPresent(main)
+        for (filter in opens) pm.addIntentFilterForActivity(main, filter)
+    }
+
+    private fun opens(scheme: String) = IntentFilter(Intent.ACTION_VIEW).apply {
+        addCategory(Intent.CATEGORY_DEFAULT)
+        addDataScheme(scheme)
+    }
+
+    @Test
+    fun shizukuGuideLeadsAllTheWay() {
+        setting(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, false)
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        idle()
+        activity.perform(LauncherAction.MONITOR)
+        idle()
+        val d = ShadowDialog.getLatestDialog()
+        waitFor("the explanation") { texts(d).contains(activity.getString(R.string.mon_need_title)) }
+
+        // Not installed: where to get it. No app store on this one, so only the place that's always there.
+        tapText(d, activity.getString(R.string.mon_via_shizuku))
+        assertTrue("1.  " + activity.getString(R.string.mon_sz_install) in texts(popup()))
+        assertTrue("GitHub" in texts(popup()))
+        assertTrue("Google Play" !in texts(popup()))
+        tapText(popup(), "GitHub")
+        assertEquals("https://github.com/RikkaApps/Shizuku/releases/latest", shadowOf(activity).nextStartedActivity.dataString)
+
+        // Installed meanwhile; back with the Home button. The guide is still there, one step further.
+        controller.pause().stop()
+        install("moe.shizuku.privileged.api", IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        controller.restart().start().newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)).resume()
+        idle()
+        assertTrue(popup().isShowing)
+        assertTrue("✓  " + activity.getString(R.string.mon_sz_install) in texts(popup()))
+        assertTrue("GitHub" !in texts(popup()))
+        // Developer options are hidden: says how to get at them.
+        assertTrue(activity.getString(R.string.mon_dev_off) in texts(popup()))
+        tapText(popup(), activity.getString(R.string.mon_about_phone))
+        assertEquals(Settings.ACTION_DEVICE_INFO_SETTINGS, shadowOf(activity).nextStartedActivity.action)
+        setting(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, true)
+        waitFor("the next hint") { activity.getString(R.string.mon_sz_start_how) in texts(popup()) }
+        tapText(popup(), activity.getString(R.string.mon_open_shizuku))
+        assertEquals("moe.shizuku.privileged.api", shadowOf(activity).nextStartedActivity.component?.packageName)
+
+        // Home pressed while it's in front closes everything, as always.
+        controller.pause().resume().newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        idle()
+        assertTrue(!popup().isShowing && !d.isShowing)
+    }
+
+    @Test
+    fun offersTheStoresThisPhoneHas() {
+        install("com.android.vending", opens("market"))
+        install("dev.imranr.obtainium", opens("obtainium"))
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val sources = Guide.shizukuSources(activity)
+        assertEquals(listOf("Google Play", "GitHub", "Obtainium"), sources.map { it.first })
+        assertEquals("com.android.vending", sources[0].second.`package`)
+        assertEquals("market://details?id=moe.shizuku.privileged.api", sources[0].second.dataString)
+        assertEquals("obtainium://add/https://github.com/RikkaApps/Shizuku", sources[2].second.dataString)
+    }
+
+    @Test
+    fun computerPageHelpsWithUsbDebugging() {
+        setting(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, false)
+        setting(Settings.Global.ADB_ENABLED, false)
+        val (activity, d) = open()
+        waitFor("the explanation") { texts(d).contains(activity.getString(R.string.mon_need_title)) }
+        tapText(d, activity.getString(R.string.mon_via_computer))
+        assertTrue(activity.getString(R.string.mon_dev_off) in texts(popup()))
+        setting(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, true)
+        waitFor("the next hint") { activity.getString(R.string.mon_usb_off) in texts(popup()) }
+        tapText(popup(), activity.getString(R.string.mon_dev_open))
+        assertEquals(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, shadowOf(activity).nextStartedActivity.action)
+        setting(Settings.Global.ADB_ENABLED, true)
+        waitFor("just the command") { texts(popup()).none { it == activity.getString(R.string.mon_usb_off) } }
+        assertTrue(HelperStarter.command in texts(popup()))
         d.dismiss()
         idle()
     }
@@ -514,7 +609,8 @@ class MonitorTest {
             ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
             idle()
         }
-        waitFor("the note") { ShadowToast.getTextOfLatestToast() == activity.getString(R.string.mon_came_back, "Hot app") }
+        waitFor("the note") { shadowOf(popup()).message?.toString().orEmpty().startsWith(activity.getString(R.string.mon_came_back, "Hot app")) }
+        assertEquals(activity.getString(R.string.app_info), popup().getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
         d.dismiss()
         idle()
     }

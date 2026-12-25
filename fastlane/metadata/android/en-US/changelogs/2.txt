@@ -5,4 +5,4 @@ New: "What's running", sort of htop for the phone. Long-press empty space to fin
 - Apps by CPU or by RAM and swap, active and background services
 - Tap an app to stop it
 
-The per-app part needs a small helper, started with one adb command or with Shizuku. The screen explains both.
+The per-app part needs a small helper, started with Shizuku or one adb command. The launcher takes you through both.

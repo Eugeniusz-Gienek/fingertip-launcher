@@ -307,13 +307,11 @@
     <string name="mon_need_text">Android nie pozwala aplikacji sprawdzać, ile zużywają inne, ale pozwala na to przez adb. Pomocnik to mała część tego launchera działająca z uprawnieniami adb: pokazuje CPU, RAM i usługi każdej aplikacji, pamięta ostatnie 5 minut i potrafi zatrzymywać aplikacje. Nigdy nie łączy się z internetem i znika po ponownym uruchomieniu telefonu.</string>
     <string name="mon_via_computer">Uruchom z komputera</string>
     <string name="mon_via_shizuku">Uruchom przez Shizuku</string>
-    <string name="mon_shizuku_missing">Na tym telefonie nie ma Shizuku. To osobna aplikacja, która może dać innym aplikacjom uprawnienia adb.</string>
-    <string name="mon_shizuku_off">Shizuku jest zainstalowane, ale nie działa. Uruchom je tam i wróć tutaj.</string>
-    <string name="mon_shizuku_denied">Shizuku na to nie pozwoliło. Możesz to zmienić na liście aplikacji w Shizuku.</string>
+    <string name="mon_shizuku_denied">Shizuku na to nie pozwoliło. Spróbuj ponownie albo otwórz Shizuku → „Zarządzanie aplikacjami” i włącz tam Fingertip Launcher.</string>
     <string name="mon_open_shizuku">Otwórz Shizuku</string>
     <string name="mon_starting">Uruchamiam pomocnika…</string>
-    <string name="mon_start_failed">Pomocnik się nie uruchomił.</string>
-    <string name="mon_computer_text">Włącz debugowanie USB (ustawienia Androida → Opcje programisty), podłącz telefon do komputera z adb i uruchom tam:</string>
+    <string name="mon_start_failed">Pomocnik się nie uruchomił. Spróbuj ponownie. Jeśli to nie pomoże, zatrzymaj Shizuku i uruchom je jeszcze raz albo uruchom pomocnika z komputera.</string>
+    <string name="mon_computer_text">Podłącz telefon do komputera z adb i uruchom tam:</string>
     <string name="mon_computer_after">Gdy pojawi się informacja, że pomocnik działa, możesz odłączyć telefon. Zostaw debugowanie USB włączone: jego wyłączenie kończy pracę pomocnika.</string>
     <string name="mon_computer_tip">Jeśli kończy się po odłączeniu telefonu: Opcje programisty → Domyślna konfiguracja USB → Bez przesyłania danych.</string>
     <string name="mon_share">Udostępnij</string>
@@ -321,4 +319,20 @@
     <string name="mon_helper">Pomocnik</string>
     <string name="mon_helper_explain">Czuwa w tle, żeby ostatnie 5 minut było pod ręką, gdy będzie potrzebne. Kończy się sam po ponownym uruchomieniu telefonu.</string>
     <string name="mon_helper_stop">Zatrzymaj pomocnika</string>
+    <string name="mon_sz_intro">Shizuku to darmowa aplikacja, która może użyczyć innym aplikacjom uprawnień adb. Działa na samym telefonie, komputer nie jest potrzebny.</string>
+    <string name="mon_sz_install">Zainstaluj Shizuku</string>
+    <string name="mon_sz_start">Uruchom Shizuku</string>
+    <string name="mon_sz_start_how">Połącz się z Wi-Fi, otwórz Shizuku i znajdź „Uruchom przez debugowanie bezprzewodowe”. Najpierw dotknij „Parowanie” (tylko za pierwszym razem, Shizuku poprowadzi Cię krok po kroku), potem „Start” i wróć tutaj.</string>
+    <string name="mon_sz_allow">Zezwól Fingertip Launcher</string>
+    <string name="mon_sz_allow_how">Shizuku zapyta tylko raz. Potem pomocnik uruchamia się sam, gdy tylko działa Shizuku.</string>
+    <string name="mon_sz_allow_button">Zezwól i uruchom</string>
+    <string name="mon_dev_off">Opcje programisty są na tym telefonie jeszcze ukryte. Otwórz „Informacje o telefonie” i dotknij „Numer kompilacji” siedem razy, aby je włączyć.</string>
+    <string name="mon_about_phone">Informacje o telefonie</string>
+    <string name="mon_usb_off">Debugowanie USB jest wyłączone. Włącz je w opcjach programisty.</string>
+    <string name="mon_dev_open">Opcje programisty</string>
+    <string name="mon_get_adb">Nie masz jeszcze adb na komputerze? Jest w Android Platform Tools: %1$s</string>
+    <string name="mon_try_again">Spróbuj ponownie</string>
+    <string name="mon_stop_fix">W Informacjach o aplikacji możesz wymusić jej zatrzymanie, ograniczyć zużycie baterii, wyłączyć ją lub odinstalować.</string>
+    <string name="plugin_unreachable_fix">Spróbuj wyłączyć i ponownie włączyć jej usługę ułatwień dostępu.</string>
+    <string name="gesture_choose">Wybierz inną</string>
 </resources>

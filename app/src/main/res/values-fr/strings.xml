@@ -307,13 +307,11 @@
     <string name="mon_need_text">Android n’autorise pas une appli à voir ce que consomment les autres, mais il l’autorise à adb. L’assistant est une petite partie de ce launcher qui tourne avec les droits d’adb : il montre le CPU, la RAM et les services par appli, garde en mémoire les 5 dernières minutes et peut arrêter des applis. Il ne va jamais sur Internet et disparaît au redémarrage du téléphone.</string>
     <string name="mon_via_computer">Démarrer depuis un ordinateur</string>
     <string name="mon_via_shizuku">Démarrer avec Shizuku</string>
-    <string name="mon_shizuku_missing">Shizuku n’est pas installé sur ce téléphone. C’est une appli séparée qui peut donner à d’autres applis les droits d’adb.</string>
-    <string name="mon_shizuku_off">Shizuku est installé mais ne tourne pas. Démarrez-le là-bas, puis revenez ici.</string>
-    <string name="mon_shizuku_denied">Shizuku ne l’a pas autorisé. Vous pouvez changer cela dans la liste des applis de Shizuku.</string>
+    <string name="mon_shizuku_denied">Shizuku ne l’a pas autorisé. Réessayez, ou ouvrez Shizuku → « Gestion d’application » et activez-y Fingertip Launcher.</string>
     <string name="mon_open_shizuku">Ouvrir Shizuku</string>
     <string name="mon_starting">Démarrage de l’assistant…</string>
-    <string name="mon_start_failed">L’assistant n’a pas démarré.</string>
-    <string name="mon_computer_text">Activez le débogage USB (paramètres Android → Options pour les développeurs), branchez le téléphone à un ordinateur avec adb et lancez-y :</string>
+    <string name="mon_start_failed">L’assistant n’a pas démarré. Réessayez. Si cela ne suffit pas, arrêtez Shizuku et redémarrez-le, ou démarrez l’assistant depuis un ordinateur.</string>
+    <string name="mon_computer_text">Branchez le téléphone à un ordinateur avec adb et lancez-y :</string>
     <string name="mon_computer_after">Quand il est indiqué que l’assistant tourne, vous pouvez débrancher le téléphone. Laissez le débogage USB activé : le désactiver arrête l’assistant.</string>
     <string name="mon_computer_tip">S’il s’arrête quand vous débranchez le téléphone : Options pour les développeurs → Configuration USB par défaut → Aucun transfert de données.</string>
     <string name="mon_share">Partager</string>
@@ -321,4 +319,20 @@
     <string name="mon_helper">Assistant</string>
     <string name="mon_helper_explain">Il observe en arrière-plan pour que les 5 dernières minutes soient là quand vous en avez besoin. Il s’arrête de lui-même au redémarrage du téléphone.</string>
     <string name="mon_helper_stop">Arrêter l’assistant</string>
+    <string name="mon_sz_intro">Shizuku est une appli gratuite qui peut prêter les droits d’adb à d’autres applis. Elle fonctionne sur le téléphone seul, sans ordinateur.</string>
+    <string name="mon_sz_install">Installer Shizuku</string>
+    <string name="mon_sz_start">Démarrer Shizuku</string>
+    <string name="mon_sz_start_how">Connectez-vous au Wi-Fi, ouvrez Shizuku et cherchez « Démarrer par débogage sans fil ». Touchez d’abord « Association » (une seule fois, Shizuku vous guide), puis « Démarrer », et revenez ici.</string>
+    <string name="mon_sz_allow">Autoriser Fingertip Launcher</string>
+    <string name="mon_sz_allow_how">Shizuku ne demande qu’une fois. Ensuite, l’assistant démarre tout seul dès que Shizuku tourne.</string>
+    <string name="mon_sz_allow_button">Autoriser et démarrer</string>
+    <string name="mon_dev_off">Les options pour les développeurs sont encore masquées sur ce téléphone. Ouvrez « À propos du téléphone » et touchez sept fois « Numéro de build » pour les activer.</string>
+    <string name="mon_about_phone">À propos du téléphone</string>
+    <string name="mon_usb_off">Le débogage USB est désactivé. Activez-le dans les options pour les développeurs.</string>
+    <string name="mon_dev_open">Options pour les développeurs</string>
+    <string name="mon_get_adb">Pas encore d’adb sur l’ordinateur ? Il fait partie des Android Platform Tools : %1$s</string>
+    <string name="mon_try_again">Réessayer</string>
+    <string name="mon_stop_fix">Dans les infos sur l’appli, vous pouvez forcer son arrêt, limiter sa batterie, la désactiver ou la désinstaller.</string>
+    <string name="plugin_unreachable_fix">Essayez de désactiver puis de réactiver son service d’accessibilité.</string>
+    <string name="gesture_choose">En choisir une autre</string>
 </resources>

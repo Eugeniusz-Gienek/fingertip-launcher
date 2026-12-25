@@ -307,13 +307,11 @@
     <string name="mon_need_text">Android lässt eine App nicht sehen, was andere Apps verbrauchen, adb aber schon. Der Helfer ist ein kleiner Teil dieses Launchers, der mit den Rechten von adb läuft: Er zeigt CPU, RAM und Dienste pro App, merkt sich die letzten 5 Minuten und kann Apps stoppen. Er geht nie ins Internet und ist nach einem Neustart des Telefons weg.</string>
     <string name="mon_via_computer">Vom Computer aus starten</string>
     <string name="mon_via_shizuku">Mit Shizuku starten</string>
-    <string name="mon_shizuku_missing">Shizuku ist auf diesem Telefon nicht installiert. Das ist eine eigene App, die anderen Apps die Rechte von adb geben kann.</string>
-    <string name="mon_shizuku_off">Shizuku ist installiert, läuft aber nicht. Starte es dort und komm dann hierher zurück.</string>
-    <string name="mon_shizuku_denied">Shizuku hat es nicht erlaubt. Das kannst du in der App-Liste von Shizuku ändern.</string>
+    <string name="mon_shizuku_denied">Shizuku hat es nicht erlaubt. Versuch es noch einmal, oder öffne Shizuku → „App-Verwaltung“ und schalte Fingertip Launcher dort ein.</string>
     <string name="mon_open_shizuku">Shizuku öffnen</string>
     <string name="mon_starting">Helfer wird gestartet…</string>
-    <string name="mon_start_failed">Der Helfer ist nicht gestartet.</string>
-    <string name="mon_computer_text">Schalte USB-Debugging ein (Android-Einstellungen → Entwickleroptionen), verbinde das Telefon mit einem Computer mit adb und führe dort aus:</string>
+    <string name="mon_start_failed">Der Helfer ist nicht gestartet. Versuch es noch einmal. Wenn das nicht hilft, beende Shizuku und starte es neu, oder starte den Helfer vom Computer aus.</string>
+    <string name="mon_computer_text">Verbinde das Telefon mit einem Computer mit adb und führe dort aus:</string>
     <string name="mon_computer_after">Sobald dort steht, dass der Helfer läuft, kannst du das Telefon abziehen. Lass USB-Debugging an: Ausschalten beendet den Helfer.</string>
     <string name="mon_computer_tip">Falls er beim Abziehen endet: Entwickleroptionen → Standard-USB-Konfiguration → Keine Datenübertragung.</string>
     <string name="mon_share">Teilen</string>
@@ -321,4 +319,20 @@
     <string name="mon_helper">Helfer</string>
     <string name="mon_helper_explain">Er schaut im Hintergrund zu, damit die letzten 5 Minuten da sind, wenn du sie brauchst. Nach einem Neustart des Telefons ist er von selbst weg.</string>
     <string name="mon_helper_stop">Helfer beenden</string>
+    <string name="mon_sz_intro">Shizuku ist eine kostenlose App, die anderen Apps die Rechte von adb leihen kann. Sie läuft auf dem Telefon allein, ein Computer ist nicht nötig.</string>
+    <string name="mon_sz_install">Shizuku installieren</string>
+    <string name="mon_sz_start">Shizuku starten</string>
+    <string name="mon_sz_start_how">Verbinde dich mit WLAN, öffne Shizuku und such nach „Über Wireless-Debugging starten“. Tippe zuerst auf „Kopplung“ (nur beim ersten Mal, Shizuku führt dich durch), dann auf „Start“, und komm hierher zurück.</string>
+    <string name="mon_sz_allow">Fingertip Launcher erlauben</string>
+    <string name="mon_sz_allow_how">Shizuku fragt nur einmal. Danach startet der Helfer von selbst, sobald Shizuku läuft.</string>
+    <string name="mon_sz_allow_button">Erlauben und starten</string>
+    <string name="mon_dev_off">Die Entwickleroptionen sind auf diesem Telefon noch versteckt. Öffne „Über das Telefon“ und tippe siebenmal auf „Build-Nummer“, um sie einzuschalten.</string>
+    <string name="mon_about_phone">Über das Telefon</string>
+    <string name="mon_usb_off">USB-Debugging ist aus. Schalte es in den Entwickleroptionen ein.</string>
+    <string name="mon_dev_open">Entwickleroptionen</string>
+    <string name="mon_get_adb">Noch kein adb auf dem Computer? Es gehört zu den Android Platform Tools: %1$s</string>
+    <string name="mon_try_again">Noch einmal versuchen</string>
+    <string name="mon_stop_fix">In der App-Info kannst du ihr Beenden erzwingen, den Akkuverbrauch einschränken, sie deaktivieren oder deinstallieren.</string>
+    <string name="plugin_unreachable_fix">Schalte die Bedienungshilfe des Plug-ins einmal aus und wieder ein.</string>
+    <string name="gesture_choose">Andere auswählen</string>
 </resources>

@@ -307,13 +307,11 @@
     <string name="mon_need_text">Androidでは、アプリがほかのアプリの使用量を見ることはできませんが、adbなら可能です。ヘルパーはこのランチャーの小さな一部で、adbの権限で動作します。アプリごとのCPU、RAM、サービスを表示し、過去5分間を記録し、アプリを停止できます。インターネットには一切接続せず、スマートフォンを再起動すると終了します。</string>
     <string name="mon_via_computer">パソコンから起動</string>
     <string name="mon_via_shizuku">Shizukuで起動</string>
-    <string name="mon_shizuku_missing">このスマートフォンにはShizukuがインストールされていません。ほかのアプリにadbの権限を与えられる別のアプリです。</string>
-    <string name="mon_shizuku_off">Shizukuはインストールされていますが、動作していません。Shizukuで起動してから、ここに戻ってください。</string>
-    <string name="mon_shizuku_denied">Shizukuで許可されませんでした。Shizukuのアプリ一覧で変更できます。</string>
+    <string name="mon_shizuku_denied">Shizukuで許可されませんでした。もう一度試すか、Shizukuの「アプリケーション管理」でFingertip Launcherをオンにしてください。</string>
     <string name="mon_open_shizuku">Shizukuを開く</string>
     <string name="mon_starting">ヘルパーを起動しています…</string>
-    <string name="mon_start_failed">ヘルパーが起動しませんでした。</string>
-    <string name="mon_computer_text">USBデバッグをオンにして（Androidの設定 → 開発者向けオプション）、adbの入ったパソコンに接続し、次のコマンドを実行してください：</string>
+    <string name="mon_start_failed">ヘルパーが起動しませんでした。もう一度お試しください。それでもだめな場合は、Shizukuを停止して起動し直すか、パソコンからヘルパーを起動してください。</string>
+    <string name="mon_computer_text">adbの入ったパソコンにスマートフォンを接続し、次のコマンドを実行してください：</string>
     <string name="mon_computer_after">ヘルパーが動作中と表示されたら、ケーブルを抜いてかまいません。USBデバッグはオンのままにしてください。オフにするとヘルパーは終了します。</string>
     <string name="mon_computer_tip">ケーブルを抜くと終了してしまう場合：開発者向けオプション → デフォルトのUSB設定 → データ転送なし</string>
     <string name="mon_share">共有</string>
@@ -321,4 +319,20 @@
     <string name="mon_helper">ヘルパー</string>
     <string name="mon_helper_explain">必要なときに過去5分間を見られるよう、バックグラウンドで記録しています。スマートフォンを再起動すると自動的に終了します。</string>
     <string name="mon_helper_stop">ヘルパーを停止</string>
+    <string name="mon_sz_intro">Shizukuは、ほかのアプリにadbの権限を貸し出せる無料アプリです。スマートフォンだけで動作し、パソコンは不要です。</string>
+    <string name="mon_sz_install">Shizukuをインストール</string>
+    <string name="mon_sz_start">Shizukuを起動</string>
+    <string name="mon_sz_start_how">Wi-Fiに接続してShizukuを開き、「ワイヤレスデバッグで開始」を探してください。まず「ペアリング」（初回のみ。Shizukuが案内します）、次に「開始」をタップし、ここに戻ってください。</string>
+    <string name="mon_sz_allow">Fingertip Launcherを許可</string>
+    <string name="mon_sz_allow_how">Shizukuが確認するのは一度だけです。以後はShizukuが動作していれば、ヘルパーは自動的に起動します。</string>
+    <string name="mon_sz_allow_button">許可して起動</string>
+    <string name="mon_dev_off">このスマートフォンでは開発者向けオプションがまだ表示されていません。「デバイス情報」を開き、「ビルド番号」を7回タップしてオンにしてください。</string>
+    <string name="mon_about_phone">デバイス情報</string>
+    <string name="mon_usb_off">USBデバッグがオフです。開発者向けオプションでオンにしてください。</string>
+    <string name="mon_dev_open">開発者向けオプション</string>
+    <string name="mon_get_adb">パソコンにadbがまだない場合は、Android Platform Toolsに含まれています：%1$s</string>
+    <string name="mon_try_again">もう一度試す</string>
+    <string name="mon_stop_fix">アプリ情報で、強制停止、バッテリー使用の制限、無効化、アンインストールができます。</string>
+    <string name="plugin_unreachable_fix">ユーザー補助サービスを一度オフにして、もう一度オンにしてみてください。</string>
+    <string name="gesture_choose">別のアプリを選ぶ</string>
 </resources>

@@ -229,7 +229,7 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         // Home pressed while we're already in front: back to a clean home screen.
         dialog?.dismiss()
-        monitor?.dismiss()
+        if (monitor?.awaited != true) monitor?.dismiss()
         editor?.apply {
             setOnDismissListener(null)
             dismiss()
@@ -240,10 +240,11 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        monitor?.arrived()
         // Back from the "All files access" screen.
         if (rescuePending) {
             rescuePending = false
-            if (hasAllFilesAccess()) continueRescue() else toast(getString(R.string.wp_rescue_still_off))
+            if (hasAllFilesAccess()) continueRescue() else problem(getString(R.string.wp_rescue_still_off), R.string.open_settings, ::continueRescue)
         }
     }
 
@@ -828,14 +829,14 @@ class MainActivity : Activity() {
     }
 
     /** Does what a gesture is set to. False when it's set to nothing. */
-    private fun runGesture(value: String, fromDoubleTap: Boolean = false): Boolean {
+    internal fun runGesture(value: String, fromDoubleTap: Boolean = false): Boolean {
         Gesture.actionOf(value)?.let {
             perform(it, fromDoubleTap)
             return true
         }
         val key = Gesture.appKeyOf(value) ?: return false
         val app = repo.apps.firstOrNull { it.key == key }
-        if (app != null) launch(app, null) else toast(getString(R.string.gesture_app_gone))
+        if (app != null) launch(app, null) else problem(getString(R.string.gesture_app_gone), R.string.gesture_choose, ::showGestures)
         return true
     }
 
@@ -890,7 +891,10 @@ class MainActivity : Activity() {
                 LockPlugin.Result.NOT_INSTALLED -> showPluginMissing(action, fromDoubleTap)
                 LockPlugin.Result.NOT_ENABLED -> showLockSetup()
                 LockPlugin.Result.OUTDATED -> showPluginOutdated(action)
-                LockPlugin.Result.FAILED -> toast(getString(R.string.plugin_unreachable, LockPlugin.PLUGIN_NAME))
+                LockPlugin.Result.FAILED -> problem(
+                    getString(R.string.plugin_unreachable, LockPlugin.PLUGIN_NAME) + ".\n\n" + getString(R.string.plugin_unreachable_fix),
+                    R.string.open_settings,
+                ) { startSafely(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
             }
         }
         if (action == LauncherAction.POWER_MENU) lockPlugin.powerMenu(onResult) else lockPlugin.lock(onResult)
@@ -1153,6 +1157,16 @@ class MainActivity : Activity() {
 
     private fun uninstall(app: AppEntry) =
         startSafely(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.component.packageName, null)))
+
+    /** Something didn't work: says so, and offers the way out right there. */
+    private fun problem(message: String, button: Int, action: () -> Unit) {
+        dialog?.dismiss()
+        dialog = AlertDialog.Builder(this, DIALOG_THEME)
+            .setMessage(message)
+            .setPositiveButton(button) { _, _ -> action() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
@@ -1450,23 +1464,8 @@ class MainActivity : Activity() {
                 },
                 MenuItem(getString(R.string.gestures), glyph = R.drawable.ms_swipe) { showGestures() },
                 MenuItem(getString(R.string.setting_hidden, visibleKeys(store.hidden).size.toString()), glyph = R.drawable.ms_visibility_off) { showHiddenApps() },
-                MenuItem(getString(R.string.export_setup), glyph = R.drawable.ms_file_export) {
-                    startForResult(
-                        Intent(Intent.ACTION_CREATE_DOCUMENT)
-                            .addCategory(Intent.CATEGORY_OPENABLE)
-                            .setType("application/json")
-                            .putExtra(Intent.EXTRA_TITLE, "fingertip-launcher-setup.json"),
-                        REQ_EXPORT,
-                    )
-                },
-                MenuItem(getString(R.string.import_setup), glyph = R.drawable.ms_file_open) {
-                    startForResult(
-                        Intent(Intent.ACTION_OPEN_DOCUMENT)
-                            .addCategory(Intent.CATEGORY_OPENABLE)
-                            .setType("*/*"),
-                        REQ_IMPORT,
-                    )
-                },
+                MenuItem(getString(R.string.export_setup), glyph = R.drawable.ms_file_export) { pickExport() },
+                MenuItem(getString(R.string.import_setup), glyph = R.drawable.ms_file_open) { pickImport() },
                 MenuItem(getString(R.string.language), glyph = R.drawable.ms_translate) {
                     // Android 13+: every app can have its own language (Settings → Apps → Language)
                     startSafely(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", packageName, null)))
@@ -2728,7 +2727,11 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != REQ_PERM_PHOTOS) return
-        if (hasPhotoAccess()) doRescue() else toast(getString(R.string.wp_photos_denied))
+        if (hasPhotoAccess()) doRescue() else problem(getString(R.string.wp_photos_denied), R.string.open_settings) {
+            // Android asks only so many times, its settings always work. Coming back continues from there.
+            rescuePending = true
+            openAppSettings()
+        }
     }
 
     internal fun hasAllFilesAccess(): Boolean = try {
@@ -2736,6 +2739,9 @@ class MainActivity : Activity() {
     } catch (e: RuntimeException) {
         false
     }
+
+    private fun openAppSettings() =
+        startSafely(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
     private fun openAllFilesAccess() {
         startSafely(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", packageName, null)))
@@ -3026,6 +3032,19 @@ class MainActivity : Activity() {
         null
     }
 
+    private fun pickExport() = startForResult(
+        Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/json")
+            .putExtra(Intent.EXTRA_TITLE, "fingertip-launcher-setup.json"),
+        REQ_EXPORT,
+    )
+
+    private fun pickImport() = startForResult(
+        Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
+        REQ_IMPORT,
+    )
+
     private fun exportTo(uri: Uri) {
         val ok = try {
             val out = try {
@@ -3039,7 +3058,7 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             false
         }
-        toast(getString(if (ok) R.string.export_done else R.string.export_failed))
+        if (ok) toast(getString(R.string.export_done)) else problem(getString(R.string.export_failed), R.string.export_setup, ::pickExport)
     }
 
     private fun importFrom(uri: Uri) {
@@ -3051,7 +3070,7 @@ class MainActivity : Activity() {
             repo.reload()
             toast(getString(R.string.import_done))
         } catch (e: Exception) {
-            toast(getString(R.string.import_failed, e.message ?: ""))
+            problem(getString(R.string.import_failed, e.message ?: ""), R.string.import_setup, ::pickImport)
         }
     }
 

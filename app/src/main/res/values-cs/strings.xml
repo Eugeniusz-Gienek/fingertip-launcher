@@ -307,13 +307,11 @@
     <string name="mon_need_text">Android nedovolí aplikaci zjistit, kolik spotřebovávají ostatní, ale přes adb to dovolí. Pomocník je malá část tohoto launcheru, která běží s právy adb: ukazuje CPU, RAM a služby jednotlivých aplikací, pamatuje si posledních 5 minut a umí aplikace zastavit. Nikdy se nepřipojuje k internetu a po restartu telefonu je pryč.</string>
     <string name="mon_via_computer">Spustit z počítače</string>
     <string name="mon_via_shizuku">Spustit přes Shizuku</string>
-    <string name="mon_shizuku_missing">Shizuku v tomto telefonu není. Je to samostatná aplikace, která může jiným aplikacím dát práva adb.</string>
-    <string name="mon_shizuku_off">Shizuku je nainstalováno, ale neběží. Spusťte ho tam a pak se vraťte sem.</string>
-    <string name="mon_shizuku_denied">Shizuku to nepovolilo. Změnit to můžete v seznamu aplikací v Shizuku.</string>
+    <string name="mon_shizuku_denied">Shizuku to nepovolilo. Zkuste to znovu, nebo otevřete Shizuku → „Správa aplikací“ a zapněte tam Fingertip Launcher.</string>
     <string name="mon_open_shizuku">Otevřít Shizuku</string>
     <string name="mon_starting">Spouštím pomocníka…</string>
-    <string name="mon_start_failed">Pomocník se nespustil.</string>
-    <string name="mon_computer_text">Zapněte ladění USB (nastavení Androidu → Pro vývojáře), připojte telefon k počítači s adb a spusťte tam:</string>
+    <string name="mon_start_failed">Pomocník se nespustil. Zkuste to znovu. Pokud to nepomůže, zastavte Shizuku a spusťte ho znovu, nebo spusťte pomocníka z počítače.</string>
+    <string name="mon_computer_text">Připojte telefon k počítači s adb a spusťte tam:</string>
     <string name="mon_computer_after">Až se objeví, že pomocník běží, můžete telefon odpojit. Ladění USB nechte zapnuté: jeho vypnutí pomocníka ukončí.</string>
     <string name="mon_computer_tip">Pokud skončí po odpojení telefonu: Pro vývojáře → Výchozí konfigurace USB → Žádný přenos dat.</string>
     <string name="mon_share">Sdílet</string>
@@ -321,4 +319,20 @@
     <string name="mon_helper">Pomocník</string>
     <string name="mon_helper_explain">Sleduje na pozadí, aby posledních 5 minut bylo po ruce, když je budete potřebovat. Po restartu telefonu skončí sám.</string>
     <string name="mon_helper_stop">Zastavit pomocníka</string>
+    <string name="mon_sz_intro">Shizuku je bezplatná aplikace, která může jiným aplikacím půjčit práva adb. Funguje přímo v telefonu, počítač není potřeba.</string>
+    <string name="mon_sz_install">Nainstalovat Shizuku</string>
+    <string name="mon_sz_start">Spustit Shizuku</string>
+    <string name="mon_sz_start_how">Připojte se k Wi-Fi, otevřete Shizuku a najděte „Spustit pomocí WiFi debuging“. Nejdřív klepněte na „Párování“ (jen poprvé, Shizuku vás provede), pak na „Spustit“ a vraťte se sem.</string>
+    <string name="mon_sz_allow">Povolit Fingertip Launcher</string>
+    <string name="mon_sz_allow_how">Shizuku se zeptá jen jednou. Potom se pomocník spouští sám, kdykoli Shizuku běží.</string>
+    <string name="mon_sz_allow_button">Povolit a spustit</string>
+    <string name="mon_dev_off">Možnosti pro vývojáře jsou v tomto telefonu ještě skryté. Otevřete „Informace o telefonu“ a sedmkrát klepněte na „Číslo sestavení“, tím je zapnete.</string>
+    <string name="mon_about_phone">Informace o telefonu</string>
+    <string name="mon_usb_off">Ladění USB je vypnuté. Zapněte ho v možnostech pro vývojáře.</string>
+    <string name="mon_dev_open">Pro vývojáře</string>
+    <string name="mon_get_adb">Ještě nemáte v počítači adb? Je součástí Android Platform Tools: %1$s</string>
+    <string name="mon_try_again">Zkusit znovu</string>
+    <string name="mon_stop_fix">V informacích o aplikaci ji můžete vynuceně zastavit, omezit jí baterii, vypnout ji nebo odinstalovat.</string>
+    <string name="plugin_unreachable_fix">Zkuste vypnout a znovu zapnout její službu usnadnění přístupu.</string>
+    <string name="gesture_choose">Vybrat jinou</string>
 </resources>

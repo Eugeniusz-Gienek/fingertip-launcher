@@ -307,13 +307,11 @@
     <string name="mon_need_text">Android는 앱이 다른 앱의 사용량을 보는 것을 허용하지 않지만 adb에는 허용합니다. 도우미는 adb 권한으로 실행되는 이 런처의 작은 부분입니다. 앱별 CPU, RAM, 서비스를 보여 주고 최근 5분을 기억하며 앱을 중지할 수 있습니다. 인터넷에는 절대 연결하지 않으며 휴대전화를 다시 시작하면 사라집니다.</string>
     <string name="mon_via_computer">컴퓨터에서 시작</string>
     <string name="mon_via_shizuku">Shizuku로 시작</string>
-    <string name="mon_shizuku_missing">이 휴대전화에 Shizuku가 설치되어 있지 않습니다. 다른 앱에 adb 권한을 줄 수 있는 별도의 앱입니다.</string>
-    <string name="mon_shizuku_off">Shizuku가 설치되어 있지만 실행 중이 아닙니다. Shizuku에서 시작한 다음 여기로 돌아오세요.</string>
-    <string name="mon_shizuku_denied">Shizuku에서 허용하지 않았습니다. Shizuku의 앱 목록에서 바꿀 수 있습니다.</string>
+    <string name="mon_shizuku_denied">Shizuku에서 허용하지 않았습니다. 다시 시도하거나 Shizuku → ‘어플리케이션 관리’에서 Fingertip Launcher를 켜세요.</string>
     <string name="mon_open_shizuku">Shizuku 열기</string>
     <string name="mon_starting">도우미를 시작하는 중…</string>
-    <string name="mon_start_failed">도우미가 시작되지 않았습니다.</string>
-    <string name="mon_computer_text">USB 디버깅을 켜고(Android 설정 → 개발자 옵션) adb가 있는 컴퓨터에 휴대전화를 연결한 다음 거기서 실행하세요:</string>
+    <string name="mon_start_failed">도우미가 시작되지 않았습니다. 다시 시도해 보세요. 그래도 안 되면 Shizuku를 중지했다가 다시 시작하거나 컴퓨터에서 도우미를 시작하세요.</string>
+    <string name="mon_computer_text">adb가 있는 컴퓨터에 휴대전화를 연결한 다음 거기서 실행하세요:</string>
     <string name="mon_computer_after">도우미가 실행 중이라고 나오면 휴대전화를 분리해도 됩니다. USB 디버깅은 켜 두세요. 끄면 도우미가 종료됩니다.</string>
     <string name="mon_computer_tip">휴대전화를 분리할 때 종료된다면: 개발자 옵션 → 기본 USB 설정 → 데이터 전송 없음</string>
     <string name="mon_share">공유</string>
@@ -321,4 +319,20 @@
     <string name="mon_helper">도우미</string>
     <string name="mon_helper_explain">필요할 때 최근 5분을 볼 수 있도록 백그라운드에서 지켜봅니다. 휴대전화를 다시 시작하면 저절로 종료됩니다.</string>
     <string name="mon_helper_stop">도우미 중지</string>
+    <string name="mon_sz_intro">Shizuku는 다른 앱에 adb 권한을 빌려줄 수 있는 무료 앱입니다. 컴퓨터 없이 휴대전화만으로 작동합니다.</string>
+    <string name="mon_sz_install">Shizuku 설치</string>
+    <string name="mon_sz_start">Shizuku 시작</string>
+    <string name="mon_sz_start_how">Wi-Fi에 연결하고 Shizuku를 열어 ‘무선 디버깅으로 시작’을 찾으세요. 먼저 ‘페어링’(처음 한 번만, Shizuku가 안내합니다)을 탭하고 ‘시작’을 탭한 다음 여기로 돌아오세요.</string>
+    <string name="mon_sz_allow">Fingertip Launcher 허용</string>
+    <string name="mon_sz_allow_how">Shizuku는 한 번만 묻습니다. 그 뒤로는 Shizuku가 실행 중이면 도우미가 저절로 시작됩니다.</string>
+    <string name="mon_sz_allow_button">허용하고 시작</string>
+    <string name="mon_dev_off">이 휴대전화에는 개발자 옵션이 아직 숨겨져 있습니다. ‘휴대전화 정보’를 열고 ‘빌드 번호’를 일곱 번 탭하여 켜세요.</string>
+    <string name="mon_about_phone">휴대전화 정보</string>
+    <string name="mon_usb_off">USB 디버깅이 꺼져 있습니다. 개발자 옵션에서 켜세요.</string>
+    <string name="mon_dev_open">개발자 옵션</string>
+    <string name="mon_get_adb">컴퓨터에 아직 adb가 없나요? Android Platform Tools에 들어 있습니다: %1$s</string>
+    <string name="mon_try_again">다시 시도</string>
+    <string name="mon_stop_fix">앱 정보에서 강제 종료하거나 배터리 사용을 제한하거나 사용 중지 또는 제거할 수 있습니다.</string>
+    <string name="plugin_unreachable_fix">접근성 서비스를 껐다가 다시 켜 보세요.</string>
+    <string name="gesture_choose">다른 앱 선택</string>
 </resources>
