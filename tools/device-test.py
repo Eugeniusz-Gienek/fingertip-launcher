@@ -413,13 +413,21 @@ if args.shizuku:
 
     print("== after a restart of the phone")
     # Or Shizuku tries to start itself over Wi-Fi, and Android's question about that covers the screen.
-    sh(f"settings put global adb_wifi_enabled 0; pm disable-user --user 0 {SHIZUKU}")
+    sh(f"am force-stop {SHIZUKU}; pm disable-user --user 0 {SHIZUKU}; pkill shizuku_server; settings put global adb_wifi_enabled 0")
+    time.sleep(8)  # Android writes that down with a delay
     adb("reboot")
     time.sleep(10)
     adb("wait-for-device", timeout=300)
     wait_for("Android", lambda: sh("getprop sys.boot_completed") == "1", 240)
     time.sleep(15)
     sh("input keyevent 82")
+    for _ in range(5):
+        if not any("wireless debugging" in t for t, _, _ in screen()):
+            break
+        print("  Android asks about wireless debugging: no, thanks")
+        sh("settings put global adb_wifi_enabled 0")
+        tap("Cancel")
+        time.sleep(4)
     home()
     ok("the helper is gone, as expected", not helper_pid())
     open_monitor()
