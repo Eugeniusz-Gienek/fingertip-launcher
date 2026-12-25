@@ -189,9 +189,14 @@ def picture(name):
 
 
 def open_monitor():
-    home()
-    sh("input swipe 540 1750 540 1750 900")
-    time.sleep(1)
+    for _ in range(3):
+        home()
+        sh("input swipe 540 1750 540 1750 900")
+        time.sleep(1)
+        # After a restart Shizuku may try to start itself over Wi-Fi, and Android asks about that whenever it likes.
+        if not any("wireless debugging" in t for t, _, _ in screen()):
+            break
+        tap("Cancel")
     return tap("What's running")
 
 
@@ -397,8 +402,6 @@ if args.shizuku:
     wait_for("Android", lambda: sh("getprop sys.boot_completed") == "1", 240)
     time.sleep(15)
     sh("input keyevent 82")
-    if any("wireless debugging" in t for t, _, _ in screen()):
-        tap("Cancel")  # Shizuku trying to start itself over Wi-Fi, on Android 13
     home()
     ok("the helper is gone, as expected", not helper_pid())
     open_monitor()

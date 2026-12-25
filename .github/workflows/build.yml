@@ -42,6 +42,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+          # A cache of its own: the two workflows download different things
+          cache-dependency-path: |
+            **/*.gradle.kts
+            gradle/wrapper/gradle-wrapper.properties
+            .github/workflows/build.yml
 
       # Robolectric downloads an Android jar from Maven Central while the tests run, which sometimes
       # fails: keep it between runs
@@ -54,11 +59,13 @@ jobs:
       - name: Tests (simulated Android)
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest && exit 0
-          # Once more, in case only the download failed
-          echo "::warning::Tests failed, trying once more"
-          sleep 20
-          ./gradlew --no-daemon testDebugUnitTest
+          # Up to three times, in case only a download failed (Maven Central limits how often one may ask)
+          for wait in 60 180 0; do
+            ./gradlew --no-daemon testDebugUnitTest && exit 0
+            [ "$wait" = 0 ] && exit 1
+            echo "::warning::Tests failed, trying again in $wait seconds"
+            sleep "$wait"
+          done
 
       - name: Test report
         if: failure()

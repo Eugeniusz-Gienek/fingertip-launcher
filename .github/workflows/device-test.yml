@@ -38,6 +38,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+          # A cache of its own: the two workflows download different things
+          cache-dependency-path: |
+            **/*.gradle.kts
+            gradle/wrapper/gradle-wrapper.properties
+            .github/workflows/device-test.yml
 
       - name: Build the release APK (signed with a throwaway key)
         run: |
