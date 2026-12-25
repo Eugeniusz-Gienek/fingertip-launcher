@@ -1,0 +1,82 @@
+# "What's running" depends on how Android really behaves, so it's tried out on one: the release APK in
+# an emulator, driven from outside by tools/device-test.py.
+name: Device test
+
+on:
+  push:
+    branches: [ main ]
+    paths: &paths
+      - app/src/main/AndroidManifest.xml
+      - app/src/main/java/io/github/eugeniusz_gienek/fingertip/monitor/**
+      - app/proguard-rules.pro
+      - tools/device-test.py
+      - .github/workflows/device-test.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: device-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [ 33, 35, 36 ]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Build the release APK (signed with a throwaway key)
+        run: |
+          chmod +x gradlew
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.jks" -storetype PKCS12 -alias test -keyalg RSA \
+            -keysize 2048 -validity 2 -dname "CN=test" -storepass testtest
+          export SIGNING_KEYSTORE="$RUNNER_TEMP/test.jks" SIGNING_STORE_PASSWORD=testtest SIGNING_KEY_ALIAS=test SIGNING_KEY_PASSWORD=testtest
+          ./gradlew --no-daemon :app:assembleRelease
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2" dump permissions app/build/outputs/apk/release/app-release.apk
+
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Get Shizuku
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk
+          pip install --quiet pillow
+
+      - name: Run on Android ${{ matrix.api }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          cores: 4
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: python3 tools/device-test.py app/build/outputs/apk/release/app-release.apk --shizuku shizuku.apk --log-pictures
+
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: screenshots-${{ matrix.api }}
+          path: device-test/

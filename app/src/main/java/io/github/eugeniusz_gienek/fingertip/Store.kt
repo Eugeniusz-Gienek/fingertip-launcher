@@ -40,6 +40,12 @@ class Store(context: Context) {
     var autoKeyboard by boolPref(KEY_AUTO_KEYBOARD, true)
     var quickScroll by boolPref(KEY_QUICK_SCROLL, true)
 
+    /** "What's running" has been opened once: from then on the battery's temperature is written down. */
+    var monitorUsed by boolPref(KEY_MONITOR_USED, false)
+
+    /** Its helper was started through Shizuku, so start it that way again after the phone restarts. */
+    var helperViaShizuku by boolPref(KEY_HELPER_SHIZUKU, false)
+
     // ---- gestures (see [Gesture] for the values); defaults are how the launcher always behaved
 
     var gestureUp by stringPref(KEY_GESTURE_UP, Gesture.of(LauncherAction.APP_LIST))
@@ -483,6 +489,8 @@ class Store(context: Context) {
         private const val KEY_HIDDEN = "hidden"
         private const val KEY_NEXT_ALARM = "next_alarm"
         private const val KEY_HOME_ALIGN = "home_align"
+        private const val KEY_MONITOR_USED = "monitor_used"
+        private const val KEY_HELPER_SHIZUKU = "helper_via_shizuku"
         private const val KEY_WP_HOME = "wallpaper_home"
         private const val KEY_WP_HOME_ID = "wallpaper_home_id"
         private const val KEY_WP_LOCK = "wallpaper_lock"

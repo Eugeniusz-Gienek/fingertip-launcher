@@ -1,0 +1,8 @@
+New: "What's running", sort of htop for the phone. Long-press empty space to find it, or put it on a gesture or the bottom bar.
+
+- CPU, RAM and swap meters, battery temperature and power
+- CPU graph of the last 5 minutes: touch it to see which app was busy
+- Apps by CPU or by RAM and swap, active and background services
+- Tap an app to stop it
+
+The per-app part needs a small helper, started with one adb command or with Shizuku. The screen explains both.

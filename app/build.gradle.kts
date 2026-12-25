@@ -7,8 +7,8 @@ plugins {
 }
 
 // Bump both for every release (F-Droid and Android go by versionCode).
-val launcherVersionCode = 1
-val launcherVersionName = "1.0.0"
+val launcherVersionCode = 2
+val launcherVersionName = "1.1.0"
 
 android {
     namespace = "io.github.eugeniusz_gienek.fingertip"
@@ -70,6 +70,10 @@ android {
 }
 
 dependencies {
+    // Only talks to the Shizuku app, if that's installed and you choose to start the helper with it.
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
 }

@@ -14,6 +14,7 @@ I wanted a home screen that just gets out of my way. Big clock on top, the apps 
 <li>App shortcuts at the top of an app's long-press menu, and hidden apps</li>
 <li>Wallpaper library. Every wallpaper you set through the launcher is kept, so you never have to hunt for that one picture again. Comes with a small crop and scale editor shaped like your screen</li>
 <li>Colours, sizes, clock and date formats, alignment, next alarm under the date</li>
+<li>"What's running", sort of htop for the phone: CPU, RAM, swap and services per app, a graph of the last 5 minutes, battery temperature, and a button to stop an app. The per-app part needs a small helper started once with adb or Shizuku, the app explains how</li>
 <li>Export and import your whole setup as one file</li>
 <li>Translated. Follows your phone's language, or pick one just for the launcher</li>
 </ul>

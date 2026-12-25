@@ -13,6 +13,13 @@ What stays on your phone, inside the launcher's own storage:
 Export writes your setup to a file you choose, and "Save to Pictures" puts wallpapers into your
 Pictures folder. Nothing else leaves the launcher. Uninstalling it removes everything above.
 
+"What's running" can use a helper, but only if you start it yourself (from a computer with adb, or
+through Shizuku). It runs with adb's rights, sees which apps and services are running and how much
+CPU and memory they use, and can stop an app when you ask for it. It keeps the last 5 minutes in
+memory, saves nothing, and only answers the launcher. adb's rights would include going online; the
+helper has no code for that. It ends when you stop it, when the phone restarts and when the launcher is
+uninstalled.
+
 Fingertip Actions has an accessibility service because that's the only way Android lets an app lock
 the screen or open the power menu. It listens to no events and can't see what's on the screen, and
 it only does something when Fingertip Launcher asks it to.

@@ -30,6 +30,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.UserHandle
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
@@ -66,6 +67,9 @@ import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import io.github.eugeniusz_gienek.fingertip.monitor.HeatLog
+import io.github.eugeniusz_gienek.fingertip.monitor.HelperStarter
+import io.github.eugeniusz_gienek.fingertip.monitor.MonitorScreen
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
@@ -167,6 +171,7 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val lockPlugin by lazy { LockPlugin(this) }
+    private var monitor: MonitorScreen? = null
 
     private val closeDrawerOnBack = OnBackInvokedCallback { closeDrawer(animate = true) }
     private val alarmChanged = object : BroadcastReceiver() {
@@ -209,6 +214,9 @@ class MainActivity : Activity() {
         repo.onChanged = { onAppsChanged() }
         repo.start()
 
+        if (store.monitorUsed) HeatLog.start(this)
+        HelperStarter.followShizuku(applicationContext) { store.helperViaShizuku }
+
         val alarmEvents = IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED).apply {
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
@@ -221,6 +229,7 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         // Home pressed while we're already in front: back to a clean home screen.
         dialog?.dismiss()
+        monitor?.dismiss()
         editor?.apply {
             setOnDismissListener(null)
             dismiss()
@@ -242,16 +251,19 @@ class MainActivity : Activity() {
         super.onStart()
         // "07:00" vs "Thu 07:00" depends on how far away the alarm is, so refresh on every return.
         updateNextAlarm()
+        monitor?.setVisible(true)
     }
 
     override fun onStop() {
         super.onStop()
+        monitor?.setVisible(false)
         // Coming back from an app should always land on the home screen, not a half-typed search.
         if (drawerOpen) closeDrawer(animate = false)
     }
 
     override fun onDestroy() {
         dialog?.dismiss()
+        monitor?.close()
         try {
             unregisterReceiver(alarmChanged)
         } catch (e: IllegalArgumentException) {
@@ -837,6 +849,36 @@ class MainActivity : Activity() {
             LauncherAction.ALARMS -> openAlarms()
             LauncherAction.CALENDAR -> startSafely(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR))
             LauncherAction.POWER_MENU -> pluginAction(action, fromDoubleTap)
+            LauncherAction.MONITOR -> showMonitor()
+        }
+    }
+
+    /** "What's running": who uses the CPU and the memory, now and during the last five minutes. */
+    internal fun showMonitor() {
+        val screen = monitor ?: MonitorScreen(
+            activity = this,
+            store = store,
+            font = fontRegular,
+            dialogTheme = DIALOG_THEME,
+            nameOf = { packageName, uid ->
+                val user = UserHandle.getUserHandleForUid(uid)
+                repo.apps.firstOrNull { it.component.packageName == packageName && it.user == user }?.let(::displayLabel)
+            },
+            openAppInfo = ::openAppInfo,
+        ).also { monitor = it }
+        screen.show()
+    }
+
+    private fun openAppInfo(packageName: String, uid: Int) {
+        val user = UserHandle.getUserHandleForUid(uid)
+        val app = repo.apps.firstOrNull { it.component.packageName == packageName && it.user == user }
+        try {
+            if (app != null) launcherApps.startAppDetailsActivity(app.component, user, null, null)
+            else startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (e: RuntimeException) {
+            toast(getString(R.string.cant_open_app_info))
         }
     }
 
@@ -1178,6 +1220,7 @@ class MainActivity : Activity() {
         if (!appListReachable()) items += MenuItem(getString(R.string.action_app_list), glyph = R.drawable.ms_apps) { openDrawer() }
         items += MenuItem(getString(R.string.wallpaper), glyph = R.drawable.ms_wallpaper) { showWallpaperMenu() }
         items += MenuItem(getString(R.string.launcher_actions), glyph = R.drawable.ms_bolt) { showLauncherActions() }
+        items += MenuItem(getString(R.string.mon_title), glyph = R.drawable.ms_monitoring) { showMonitor() }
         items += MenuItem(getString(R.string.launcher_settings), glyph = R.drawable.ms_tune) { showLauncherSettings() }
         items += MenuItem(getString(R.string.android_settings), glyph = R.drawable.ms_settings) { startSafely(Intent(Settings.ACTION_SETTINGS)) }
         showMenu(getString(R.string.app_name), items)
@@ -1589,7 +1632,7 @@ class MainActivity : Activity() {
         dialog = d
     }
 
-    /** The font licence that has to travel with the Poppins font files. */
+    /** The licences that have to travel with the font, the menu icons and the Shizuku library. */
     private fun showLicences() {
         dialog?.dismiss()
         val builder = AlertDialog.Builder(this, DIALOG_THEME)
@@ -1603,6 +1646,7 @@ class MainActivity : Activity() {
             "Poppins\n\n" + (asset("OFL.txt") ?: getString(R.string.about_font)),
             "Material Symbols (menu icons)\nCopyright Google LLC\nhttps://github.com/google/material-design-icons\n\n" +
                 (asset("Apache-2.0.txt") ?: "Apache License 2.0"),
+            "Shizuku API\nhttps://github.com/RikkaApps/Shizuku-API\n\n" + (asset("MIT-Shizuku-API.txt") ?: "MIT License"),
         ).joinToString("\n\n──────────\n\n")
         val body = TextView(ctx).apply {
             setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Small)

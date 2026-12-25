@@ -1,0 +1,79 @@
+package io.github.eugeniusz_gienek.fingertip.monitor
+
+import android.os.Binder
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.Parcel
+
+/** The launcher's end of the line to the helper. Calls block: not for the main thread. */
+internal object HelperClient {
+
+    /** What the helper watches to notice that the launcher's process has ended. */
+    val token = Binder()
+
+    @Volatile private var helper: IBinder? = null
+    @Volatile var pid = 0
+        private set
+
+    /** Called on the main thread when the helper arrives or goes. */
+    var onChange: (() -> Unit)? = null
+
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+
+    val connected: Boolean get() = helper?.isBinderAlive == true
+
+    fun attached(binder: IBinder, helperPid: Int) {
+        try {
+            binder.linkToDeath({ if (helper === binder) detached() }, 0)
+        } catch (e: Exception) {
+            return // already gone again
+        }
+        helper = binder
+        pid = helperPid
+        main.post { onChange?.invoke() }
+    }
+
+    /** For tests, which share one process. */
+    internal fun forget() {
+        helper = null
+        pid = 0
+    }
+
+    private fun detached() {
+        helper = null
+        pid = 0
+        main.post { onChange?.invoke() }
+    }
+
+    fun snapshot(): Snapshot? = ask(Protocol.SNAPSHOT, {}) { Snapshot.read(it) }
+
+    fun services(): List<ServiceUsage>? = ask(Protocol.SERVICES, {}) { p -> List(p.readInt()) { ServiceUsage.read(p) } }
+
+    fun processes(app: Int): List<ProcessUsage>? = ask(Protocol.PROCESSES, { it.writeInt(app) }) { p -> List(p.readInt()) { ProcessUsage.read(p) } }
+
+    /** Protocol.STOPPED, CAME_BACK or REFUSED; null if the helper is gone. */
+    fun stop(app: Int): Int? = ask(Protocol.STOP, { it.writeInt(app) }) { it.readInt() }
+
+    fun quit() {
+        ask(Protocol.QUIT, {}) { }
+    }
+
+    private fun <T> ask(code: Int, write: (Parcel) -> Unit, read: (Parcel) -> T): T? {
+        val binder = helper ?: return null
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken(Protocol.DESCRIPTOR)
+            write(data)
+            if (!binder.transact(code, data, reply, 0)) return null
+            reply.readException()
+            read(reply)
+        } catch (e: Exception) {
+            null // the helper has just ended, or didn't understand
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
+    }
+}

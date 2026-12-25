@@ -1,0 +1,430 @@
+#!/usr/bin/env python3
+"""Drives the launcher on a real Android (the emulator in CI, or any phone with adb).
+
+What's tested is the APK as people get it, from the outside: the adb command from the README, taps,
+and what the screen then says. Usage:
+
+    device-test.py fingertip-launcher.apk [--shizuku shizuku.apk] [--out folder] [--log-pictures]
+
+It uninstalls the launcher at the end, so better not on the phone you live with.
+"""
+import argparse
+import base64
+import http.server
+import io
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import xml.etree.ElementTree as ET
+
+PKG = "io.github.eugeniusz_gienek.fingertip"
+COMMAND = f"CLASSPATH=$(pm path {PKG} | cut -d: -f2) app_process / {PKG}.monitor.Helper"
+SHIZUKU = "moe.shizuku.privileged.api"
+
+# A page that never stops computing, and one that plays a (nearly silent) tone, in Chrome. Web content runs
+# in an isolated process, so this also shows whether such a process is blamed on the right app.
+BURNER = "com.android.chrome"
+BURNER_NAME = "Chrome"
+PORT = 8099
+
+args = argparse.ArgumentParser()
+args.add_argument("apk")
+args.add_argument("--shizuku")
+args.add_argument("--out", default="device-test")
+args.add_argument("--log-pictures", action="store_true", help="print the screenshots into the log (base64)")
+args = args.parse_args()
+os.makedirs(args.out, exist_ok=True)
+failed = []
+
+
+def adb(*a, timeout=60):
+    r = subprocess.run(["adb", *a], capture_output=True, text=True, timeout=timeout)
+    return (r.stdout + r.stderr).strip()
+
+
+def sh(command, timeout=60):
+    return adb("shell", command, timeout=timeout)
+
+
+def ok(what, good, detail=""):
+    print(("  ok    " if good else "  FAIL  ") + what + (f"  [{detail}]" if detail else ""), flush=True)
+    if not good:
+        failed.append(what)
+    return good
+
+
+def wait_for(what, test, seconds=20):
+    end = time.time() + seconds
+    while time.time() < end:
+        value = test()
+        if value:
+            return value
+        time.sleep(1)
+    print(f"  (waited {seconds} s for {what})", flush=True)
+    return None
+
+
+def tone():
+    """Thirty seconds of a very quiet hum, as a WAV file."""
+    import math
+    import struct
+    rate = 8000
+    data = b"".join(struct.pack("<h", int(300 * math.sin(i / 6))) for i in range(rate * 30))
+    return b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(data)) + data
+
+
+PAGES = {
+    "/busy": ("text/html", b"<title>busy</title><h1>busy</h1><script>setTimeout(function(){for(;;){}},500)</script>"),
+    "/hum": ("text/html", b"<title>hum</title><h1>hum</h1><audio src=/hum.wav autoplay loop controls></audio>"),
+    "/hum.wav": ("audio/wav", tone()),
+}
+
+
+class Pages(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        kind, body = PAGES.get(self.path, ("text/plain", b""))
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Pages).serve_forever, daemon=True).start()
+
+
+def browse(page):
+    adb("reverse", f"tcp:{PORT}", f"tcp:{PORT}")
+    print("  " + sh(f"am start -a android.intent.action.VIEW -d http://localhost:{PORT}/{page} -p {BURNER}").replace("\n", " "))
+
+
+def end_launcher():
+    """Its process just ends, as when memory runs out. (A crash would make Android ask for a home app again.)"""
+    sh(f"su 0 kill -9 $(pidof {PKG})")
+    time.sleep(1)
+
+
+def helper_pid():
+    return sh("pidof fingertip_helper")
+
+
+def log():
+    return sh("logcat -d -s FingertipHelper:V")
+
+
+def home():
+    sh("input keyevent HOME")
+    time.sleep(2)
+
+
+# ---------------------------------------------------------------- looking at the screen
+
+def screen():
+    """[(text, x, y)] of everything with text on the screen, top to bottom."""
+    for _ in range(6):
+        out = sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml; rm -f /sdcard/ui.xml", timeout=90)
+        if "<hierarchy" in out:
+            break
+        time.sleep(1)
+    else:
+        return []
+    found = []
+    for n in ET.fromstring(out[out.index("<?xml"):out.rindex(">") + 1]).iter("node"):
+        text = n.get("text") or n.get("content-desc")
+        box = [int(v) for v in re.findall(r"\d+", n.get("bounds", ""))]
+        if text and len(box) == 4:
+            found.append((text, (box[0] + box[2]) // 2, (box[1] + box[3]) // 2))
+    return found
+
+
+def tap(text, exact=True, seconds=15):
+    def find():
+        for t, x, y in screen():
+            if (t.lower() == text.lower()) if exact else (text.lower() in t.lower()):
+                return x, y
+    at = wait_for(f'"{text}" on the screen', find, seconds)
+    if not at:
+        print("  on the screen: " + " | ".join(t for t, _, _ in screen()))
+        return False
+    sh(f"input tap {at[0]} {at[1]}")
+    time.sleep(1.5)
+    return True
+
+
+def open_row(title, then, tries=4):
+    """Taps a row of the list and makes sure it's the right page: rows may change places in between."""
+    for _ in range(tries):
+        if tap(title) and shows(then, 5):
+            return True
+        if any(t == "Back" for t, _, _ in screen()):
+            sh("input keyevent BACK")
+        time.sleep(2)
+    return False
+
+
+def shows(text, seconds=15):
+    return wait_for(f'"{text}"', lambda: next((t for t, _, _ in screen() if text.lower() in t.lower()), None), seconds)
+
+
+def picture(name):
+    png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
+    with open(f"{args.out}/{name}.png", "wb") as f:
+        f.write(png)
+    if args.log_pictures:
+        from PIL import Image
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+        im = im.resize((540, im.height * 540 // im.width))
+        b = io.BytesIO()
+        im.save(b, "JPEG", quality=72)
+        text = base64.b64encode(b.getvalue()).decode()
+        for i in range(0, len(text), 4000):
+            print(f"PICTURE {name} {text[i:i + 4000]}")
+        sys.stdout.flush()
+
+
+def open_monitor():
+    home()
+    sh("input swipe 540 1750 540 1750 900")
+    time.sleep(1)
+    return tap("What's running")
+
+
+def swipe_up():
+    sh("input swipe 540 1900 540 700 500")
+    time.sleep(1.5)
+
+
+# ---------------------------------------------------------------- the test
+
+print("== install and make it the home app")
+print(adb("install", "-r", args.apk, timeout=180))
+sh(f"cmd package set-home-activity {PKG}/.MainActivity")
+sh("settings put system screen_off_timeout 1800000")
+# Chrome without its welcome pages, and with sound without a tap.
+sh("echo '_ --disable-fre --no-default-browser-check --no-first-run --autoplay-policy=no-user-gesture-required' > /data/local/tmp/chrome-command-line")
+sh(f"am set-debug-app --persistent {BURNER}; pm grant {BURNER} android.permission.POST_NOTIFICATIONS")
+home()
+time.sleep(3)
+
+print("== without the helper")
+ok("the menu opens it", open_monitor())
+time.sleep(3)
+texts = [t for t, _, _ in screen()]
+print("  " + " | ".join(texts))
+ok("RAM is shown", any(re.match(r"RAM [\d.,]+.+ / ", t) for t in texts))
+ok("it explains the helper", any("need the helper" in t for t in texts))
+picture("1-no-helper")
+tap("Start it from a computer")
+command = next((t for t, _, _ in screen() if t.startswith("adb shell")), "")
+ok("the command on the screen is the one tested here", command == f"adb shell '{COMMAND}'", command)
+picture("2-command")
+sh("input keyevent BACK")
+
+print("== the adb command")
+print(sh(COMMAND, timeout=90))
+pid = helper_pid()
+ok("the helper runs", bool(pid), pid)
+ok("the open screen notices", bool(shows("CPU, last 5 minutes")))
+
+print("== a web page goes wild (the emulator is charging, by the way: " + sh("dumpsys battery | grep 'AC powered'").strip() + ")")
+browse("busy")
+time.sleep(20)
+picture("0-busy-page")
+time.sleep(20)
+print(sh("top -b -n 1 -m 6 | tail -7"))
+open_monitor()
+time.sleep(5)
+rows = [t for t, _, _ in screen()]
+print("  " + " | ".join(rows))
+picture("3-cpu")
+swipe_up()
+rows = [t for t, _, _ in screen()]
+print("  " + " | ".join(rows))
+picture("4-cpu-list")
+percent = next((float(rows[i + 1 + j].rstrip("%")) for i, t in enumerate(rows) if BURNER_NAME in t and i + 2 < len(rows)
+                for j in range(2) if re.match(r"^[\d.]+%$", rows[i + 1 + j])), 0)
+ok("the busy web page is blamed on its browser", percent >= 4, f"{percent}% of the phone over the time watched")
+
+print("== RAM and services")
+tap("RAM + swap")
+time.sleep(3)
+picture("5-ram")
+print("  " + " | ".join(t for t, _, _ in screen()))
+sh(f"am force-stop {BURNER}")
+browse("hum")
+time.sleep(12)
+print("  Android says: " + sh("dumpsys activity services | grep -B30 'isForeground=true' | grep -E 'ServiceRecord|isForeground'").replace("\n", " "))
+open_monitor()
+swipe_up()
+tap("Services")
+time.sleep(4)
+picture("6-services")
+rows = [t for t, _, _ in screen()]
+print("  " + " | ".join(rows))
+ok("services are listed", any("services" in t.lower() and t != "Services" for t in rows))
+# Android 13 doesn't tell what kind of service it is.
+kind = "media playback" if int(sh("getprop ro.build.version.sdk")) >= 34 else "PlaybackListenerService"
+ok("the music is an active service", "Active services" in rows and any(kind in t for t in rows))
+
+print("== one app, and Stop app")
+browse("busy")
+time.sleep(12)
+open_monitor()
+swipe_up()
+tap("CPU, 5 min")
+ok("its page opens", open_row(BURNER_NAME, "Processes (CPU"))
+picture("7-app")
+count = f"ps -A -o NAME | grep -c {BURNER}"
+before = sh(count)
+tap("Stop app")
+picture("8-stop")
+tap("Stop")
+time.sleep(4)
+after = sh(count)
+ok("it's really gone", int(before) > 1 and after == "0", f"{before} processes before, {after} after")
+ok("the screen says so", bool(shows("not running any more", 10)))
+picture("9-stopped")
+print("  a stop from anyone else: " + sh(f"content call --uri content://{PKG}.monitor --method attach").replace("\n", " ")[:200])
+
+print("== touching the graph")
+open_monitor()
+time.sleep(2)
+hold = subprocess.Popen(["adb", "shell", "input swipe 700 1150 720 1150 6000"])
+time.sleep(4)
+picture("10-touch")
+hold.wait()
+
+print("== the launcher's process ends")
+pid = helper_pid()
+seen = log().count("the launcher has me")
+was = sh(f"pidof {PKG}")
+end_launcher()
+home()
+ok("it has a new process", sh(f"pidof {PKG}") not in ("", was), was + " → " + sh(f"pidof {PKG}"))
+ok("the same helper finds it again", bool(wait_for("it", lambda: log().count("the launcher has me") > seen, 15)) and helper_pid() == pid)
+open_monitor()
+ok("with its memory of the last minutes", bool(shows("CPU, last 5 minutes")) and not shows("Just started", 3))
+print(log())
+
+print("== the launcher is updated (same APK again, new place)")
+print(adb("install", "-r", args.apk, timeout=180))
+home()
+new = wait_for("a new helper", lambda: helper_pid() if helper_pid() not in ("", pid) else None, 40)
+ok("the helper restarted itself from the new APK", bool(new), str(new))
+
+print("== what it costs")
+time.sleep(8)
+
+
+def ticks():
+    f = sh(f"cat /proc/{helper_pid()}/stat").rsplit(")", 1)[-1].split()
+    return int(f[11]) + int(f[12])
+
+
+a = ticks()
+time.sleep(30)
+print(f"  nobody looking: {(ticks() - a) / 30:.2f}% of one core, {sh('ls /proc | grep -c ^[0-9]')} processes")
+open_monitor()
+a = ticks()
+time.sleep(30)
+print(f"  screen open: {(ticks() - a) / 30:.2f}% of one core")
+print("  memory: " + sh(f"dumpsys meminfo {helper_pid()} | sed -n '/App Summary/,/TOTAL SWAP/p'").strip())
+
+print("== stopping the helper from the screen")
+for _ in range(4):
+    swipe_up()
+if open_row("The helper is running", "Stop the helper"):
+    tap("Stop the helper")
+ok("it ended", bool(wait_for("the helper to end", lambda: not helper_pid(), 10)))
+ok("the screen explains again", bool(shows("need the helper")))
+
+if args.shizuku:
+    print("== Shizuku")
+    print(adb("install", "-r", args.shizuku, timeout=180))
+    lib = sh(f"dirname $(pm path {SHIZUKU} | cut -d: -f2)") + "/lib/" + sh("ls $(dirname $(pm path " + SHIZUKU + " | cut -d: -f2))/lib") + "/libshizuku.so"
+
+    def start_shizuku():
+        sh(f"am start -n {SHIZUKU}/moe.shizuku.manager.MainActivity")
+        time.sleep(4)
+        print(sh(lib, timeout=60)[-300:])
+        time.sleep(3)
+
+    open_monitor()
+    swipe_up()
+    tap("Start it with Shizuku")
+    ok("installed but not running: it says so", bool(shows("not running")))
+    picture("11-shizuku-off")
+    start_shizuku()
+    # A restarted launcher process gets Shizuku's Binder by itself.
+    end_launcher()
+    home()
+    open_monitor()
+    swipe_up()
+    tap("Start it with Shizuku")
+    time.sleep(3)
+    picture("12-shizuku-asks")
+    print("  " + " | ".join(t for t, _, _ in screen()))
+    tap("Allow all the time", seconds=10)
+    ok("Shizuku started the helper", bool(wait_for("the helper", helper_pid, 25)), helper_pid())
+    ok("and the screen has it", bool(shows("CPU, last 5 minutes")))
+    picture("13-through-shizuku")
+
+    print("== in Polish and in German")
+    for language in ("pl", "de"):
+        sh(f"cmd locale set-app-locales {PKG} --user 0 --locales {language}")
+        time.sleep(2)
+        home()
+        sh("input swipe 540 1750 540 1750 900")
+        time.sleep(1)
+        tap({"pl": "Co teraz działa", "de": "Was gerade läuft"}[language])
+        time.sleep(5)
+        picture(f"14-{language}")
+        swipe_up()
+        picture(f"15-{language}")
+    sh(f"cmd locale set-app-locales {PKG} --user 0 --locales en")
+    time.sleep(5)  # Android writes that down with a delay
+
+    print("== after a restart of the phone")
+    adb("reboot")
+    time.sleep(10)
+    adb("wait-for-device", timeout=300)
+    wait_for("Android", lambda: sh("getprop sys.boot_completed") == "1", 240)
+    time.sleep(15)
+    sh("input keyevent 82")
+    if any("wireless debugging" in t for t, _, _ in screen()):
+        tap("Cancel")  # Shizuku trying to start itself over Wi-Fi, on Android 13
+    home()
+    ok("the helper is gone, as expected", not helper_pid())
+    open_monitor()
+    ok("the screen explains again", bool(shows("need the helper")))
+    start_shizuku()
+    home()
+    ok("with Shizuku back, the helper comes back by itself", bool(wait_for("the helper", helper_pid, 40)), helper_pid())
+
+print("== adb itself restarts (what switching USB debugging off and on does)")
+print("  " + adb("root"))
+time.sleep(5)
+adb("wait-for-device", timeout=60)
+print("  the helper: " + (helper_pid() or "gone"))
+if not helper_pid():
+    adb("unroot")
+    time.sleep(5)
+    adb("wait-for-device", timeout=60)
+    print(sh(COMMAND, timeout=90))
+
+print("== the launcher is uninstalled")
+adb("uninstall", PKG)
+ok("the helper ends by itself", bool(wait_for("the helper to end", lambda: not helper_pid(), 40)))
+
+print("== the helper's log")
+print(log())
+print("== crashes")
+print(sh("logcat -d -b crash | tail -60"))
+print("\nFAILED: " + ", ".join(failed) if failed else "\nall good")
+sys.exit(1 if failed else 0)

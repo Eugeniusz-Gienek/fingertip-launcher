@@ -44,6 +44,7 @@ No ads, no account, no tracking. It doesn't even have the internet permission.
 - Colours (automatic from the wallpaper, or your own), sizes for everything, clock and date
   formats, alignment
 - An About page with a CPU-Z style "This device" page, because why not
+- "What's running": sort of htop for the phone, see below
 - Export and import of your whole setup, icon pictures included
 - Long-press empty space for everything else. Every menu has Back at the top and the back
   gesture goes one step up
@@ -57,6 +58,44 @@ listens to no events and can't read the screen, and it only takes orders from Fi
 (checked by package name, so it works even when the two are signed differently). Without the
 plugin the launcher works fine and tells you what to install if you ask for a lock.
 
+## What's running
+
+For the moments when the phone turns into a small heater and you want to know who did it. Long-press
+empty space → What's running (it's also a launcher action, so a gesture or the bottom bar can open it).
+
+- CPU, RAM and swap meters, battery temperature and how much power it draws
+- CPU graph of the last 5 minutes with the busiest apps in colour. Touch it to see who was busy at
+  that moment
+- Apps sorted by CPU (5 minutes or right now) or by RAM and swap
+- Foreground and background services with how long they've been running
+- Tap an app for its processes, and to stop it
+
+Without any setup you get the totals: RAM, swap, battery temperature. Android doesn't let a normal app
+see what the other apps use, but it lets adb, so everything per app needs a helper: a small part of
+the launcher that runs with adb's rights. Two ways to start it:
+
+**From a computer**, with USB debugging on:
+
+```sh
+adb shell 'CLASSPATH=$(pm path io.github.eugeniusz_gienek.fingertip | cut -d: -f2) app_process / io.github.eugeniusz_gienek.fingertip.monitor.Helper'
+```
+
+Then you can unplug the phone. Leave USB debugging on, switching it off ends the helper. Some phones also
+end it when the USB mode changes: Developer options → Default USB configuration → "No data transfer"
+helps, and on a Sony don't tap the USB dialog that pops up after plugging in.
+
+**With [Shizuku](https://github.com/RikkaApps/Shizuku)**, if you have it: tap "Start it with Shizuku" and
+allow it. After that the helper starts by itself whenever Shizuku runs.
+
+Either way it's gone after a restart of the phone (Shizuku can bring it back, the computer way means
+running the command again). Updating the launcher is fine, the helper restarts itself from the new
+version, and when you uninstall the launcher it ends too. It keeps the 5 minutes in memory only,
+writes nothing down, never goes online and talks to nobody but the launcher. "The helper is running" at
+the bottom of the list stops it.
+
+Percentages are of the whole phone, so 100% means all cores busy. RAM is what belongs to the app
+alone, without shared libraries and graphics memory.
+
 ## Permissions - just these
 
 - No internet
@@ -66,6 +105,9 @@ plugin the launcher works fine and tells you what to install if you ask for a lo
   Android 14+ shows an app the current wallpaper only with both (the docs mention only the
   first one, the phone checks both). Both are off until you allow them, photo access is handed
   back right after the copy and the launcher reminds you to switch All files access off again
+
+- `moe.shizuku.manager.permission.API_V23`: to talk to Shizuku, if you use it for "What's running". It
+  does nothing until you allow the launcher in Shizuku
 
 ## Translations
 
@@ -121,6 +163,10 @@ JDK 17+ and the Android SDK (`ANDROID_HOME` set):
 ./gradlew assembleRelease     # unsigned release APKs
 ```
 
+"What's running" depends on how a real Android behaves, so `tools/device-test.py` tries it on one: it
+installs the APK over adb, taps through the screen and checks what it says. CI does that in
+emulators with Android 13, 15 and 16.
+
 Release signing comes from environment variables (`SIGNING_KEYSTORE`, `SIGNING_STORE_PASSWORD`,
 `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`). Without them you just get unsigned APKs. CI reads
 them from repository secrets; the key itself never goes in the repo.
@@ -143,5 +189,6 @@ Nothing is collected or sent anywhere, the launcher has no internet access at al
 
 GPL-3.0-or-later, see [LICENSE](LICENSE).
 
-Bundled: Poppins font (SIL Open Font License, `app/src/main/assets/licences/OFL.txt`) and Material
-Symbols for the menu icons (Apache License 2.0, `app/src/main/assets/licences/Apache-2.0.txt`).
+Bundled: Poppins font (SIL Open Font License, `app/src/main/assets/licences/OFL.txt`), Material
+Symbols for the menu icons (Apache License 2.0, `app/src/main/assets/licences/Apache-2.0.txt`) and the
+Shizuku API library (MIT, `app/src/main/assets/licences/MIT-Shizuku-API.txt`).
