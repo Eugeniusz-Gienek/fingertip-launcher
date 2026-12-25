@@ -189,14 +189,9 @@ def picture(name):
 
 
 def open_monitor():
-    for _ in range(3):
-        home()
-        sh("input swipe 540 1750 540 1750 900")
-        time.sleep(1)
-        # After a restart Shizuku may try to start itself over Wi-Fi, and Android asks about that whenever it likes.
-        if not any("wireless debugging" in t for t, _, _ in screen()):
-            break
-        tap("Cancel")
+    home()
+    sh("input swipe 540 1750 540 1750 900")
+    time.sleep(1)
     return tap("What's running")
 
 
@@ -396,6 +391,8 @@ if args.shizuku:
     time.sleep(5)  # Android writes that down with a delay
 
     print("== after a restart of the phone")
+    # Or Shizuku tries to start itself over Wi-Fi, and Android's question about that covers the screen.
+    sh(f"pm revoke {SHIZUKU} android.permission.WRITE_SECURE_SETTINGS")
     adb("reboot")
     time.sleep(10)
     adb("wait-for-device", timeout=300)
