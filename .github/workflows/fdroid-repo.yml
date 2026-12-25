@@ -57,10 +57,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p fdroid/repo
+          # Newest first. The plugin rarely changes, so several releases carry the same version of it: one is enough.
           gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
             --limit 3 --json tagName --jq '.[].tagName' |
           while read -r tag; do
-            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir fdroid/repo
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir fdroid/repo --skip-existing
           done
           ls -l fdroid/repo
 
