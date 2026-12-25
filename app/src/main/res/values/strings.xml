@@ -319,7 +319,7 @@
     <string name="mon_computer_tip">If it ends when you unplug the phone: Developer options → Default USB configuration → No data transfer.</string>
     <string name="mon_share">Share</string>
     <string name="mon_helper_running">The helper is running</string>
-    <string name="mon_helper_more">Tap to stop it</string>
+    <string name="mon_helper">Helper</string>
     <string name="mon_helper_explain">It watches in the background so the last 5 minutes are there when you need them. It ends by itself when the phone restarts.</string>
     <string name="mon_helper_stop">Stop the helper</string>
 </resources>

@@ -318,7 +318,7 @@
     <string name="mon_computer_tip">Se terminar quando desligar o telemóvel do computador: Opções de programador → Configuração USB predefinida → Sem transferência de dados.</string>
     <string name="mon_share">Partilhar</string>
     <string name="mon_helper_running">O ajudante está a correr</string>
-    <string name="mon_helper_more">Toque para o parar</string>
+    <string name="mon_helper">Ajudante</string>
     <string name="mon_helper_explain">Observa em segundo plano para que os últimos 5 minutos estejam lá quando precisar. Termina sozinho quando o telemóvel reinicia.</string>
     <string name="mon_helper_stop">Parar o ajudante</string>
 </resources>

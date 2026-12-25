@@ -318,7 +318,7 @@
     <string name="mon_computer_tip">휴대전화를 분리할 때 종료된다면: 개발자 옵션 → 기본 USB 설정 → 데이터 전송 없음</string>
     <string name="mon_share">공유</string>
     <string name="mon_helper_running">도우미 실행 중</string>
-    <string name="mon_helper_more">탭하여 중지</string>
+    <string name="mon_helper">도우미</string>
     <string name="mon_helper_explain">필요할 때 최근 5분을 볼 수 있도록 백그라운드에서 지켜봅니다. 휴대전화를 다시 시작하면 저절로 종료됩니다.</string>
     <string name="mon_helper_stop">도우미 중지</string>
 </resources>

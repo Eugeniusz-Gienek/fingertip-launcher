@@ -318,7 +318,7 @@
     <string name="mon_computer_tip">Pokud skončí po odpojení telefonu: Pro vývojáře → Výchozí konfigurace USB → Žádný přenos dat.</string>
     <string name="mon_share">Sdílet</string>
     <string name="mon_helper_running">Pomocník běží</string>
-    <string name="mon_helper_more">Klepnutím ho zastavíte</string>
+    <string name="mon_helper">Pomocník</string>
     <string name="mon_helper_explain">Sleduje na pozadí, aby posledních 5 minut bylo po ruce, když je budete potřebovat. Po restartu telefonu skončí sám.</string>
     <string name="mon_helper_stop">Zastavit pomocníka</string>
 </resources>

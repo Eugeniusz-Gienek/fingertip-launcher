@@ -459,6 +459,7 @@ class MonitorTest {
         val (activity, d) = open()
         waitFor("the explanation") { texts(d).contains(activity.getString(R.string.mon_need_title)) }
         assertTrue(rows(d).isEmpty())
+        assertTrue(activity.getString(R.string.mon_helper) !in texts(d)) // nothing there to stop yet
         tapText(d, activity.getString(R.string.mon_via_computer))
         assertEquals(activity.getString(R.string.mon_via_computer), shadowOf(ShadowAlertDialog.getLatestAlertDialog()).title.toString())
         tapText(d, activity.getString(R.string.mon_via_shizuku)) // not installed: says so
@@ -473,7 +474,7 @@ class MonitorTest {
         val (activity, d) = open()
         HelperClient.attached(helper, 123) // arrives while the screen is open
         waitFor("the list") { rows(d).contains("Hot app") }
-        assertEquals(listOf("Hot app", activity.getString(R.string.mon_system), "Work app (10)", activity.getString(R.string.mon_helper_running)), rows(d))
+        assertEquals(listOf("Hot app", activity.getString(R.string.mon_system), "Work app (10)"), rows(d))
         d.window!!.decorView.let { v ->
             v.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY))
             v.layout(0, 0, 1080, 2400)
@@ -496,7 +497,7 @@ class MonitorTest {
         waitFor("the stop") { ShadowToast.getTextOfLatestToast() == activity.getString(R.string.mon_stopped, "Hot app") }
         assertEquals(10101, helper.stopped)
 
-        tapRow(d, activity.getString(R.string.mon_helper_running))
+        tapText(d, activity.getString(R.string.mon_helper))
         ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         waitFor("the goodbye") { helper.quit }
         d.dismiss()

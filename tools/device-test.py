@@ -169,7 +169,10 @@ def open_row(title, then, tries=4):
 
 
 def shows(text, seconds=15):
-    return wait_for(f'"{text}"', lambda: next((t for t, _, _ in screen() if text.lower() in t.lower()), None), seconds)
+    found = wait_for(f'"{text}"', lambda: next((t for t, _, _ in screen() if text.lower() in t.lower()), None), seconds)
+    if not found and seconds >= 10:
+        print("  on the screen: " + " | ".join(t for t, _, _ in screen())[:600])
+    return found
 
 
 def picture(name):
@@ -337,9 +340,7 @@ print(f"  screen open: {(ticks() - a) / 30:.2f}% of one core")
 print("  memory: " + sh(f"dumpsys meminfo {helper_pid()} | sed -n '/App Summary/,/TOTAL SWAP/p'").strip())
 
 print("== stopping the helper from the screen")
-for _ in range(4):
-    swipe_up()
-if open_row("The helper is running", "Stop the helper"):
+if tap("Helper"):
     tap("Stop the helper")
 ok("it ended", bool(wait_for("the helper to end", lambda: not helper_pid(), 10)))
 ok("the screen explains again", bool(shows("need the helper")))
@@ -392,7 +393,7 @@ if args.shizuku:
 
     print("== after a restart of the phone")
     # Or Shizuku tries to start itself over Wi-Fi, and Android's question about that covers the screen.
-    sh(f"pm revoke {SHIZUKU} android.permission.WRITE_SECURE_SETTINGS")
+    sh(f"pm revoke {SHIZUKU} android.permission.WRITE_SECURE_SETTINGS; settings put global adb_wifi_enabled 0")
     adb("reboot")
     time.sleep(10)
     adb("wait-for-device", timeout=300)

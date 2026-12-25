@@ -318,7 +318,7 @@
     <string name="mon_computer_tip">Falls er beim Abziehen endet: Entwickleroptionen → Standard-USB-Konfiguration → Keine Datenübertragung.</string>
     <string name="mon_share">Teilen</string>
     <string name="mon_helper_running">Der Helfer läuft</string>
-    <string name="mon_helper_more">Zum Beenden tippen</string>
+    <string name="mon_helper">Helfer</string>
     <string name="mon_helper_explain">Er schaut im Hintergrund zu, damit die letzten 5 Minuten da sind, wenn du sie brauchst. Nach einem Neustart des Telefons ist er von selbst weg.</string>
     <string name="mon_helper_stop">Helfer beenden</string>
 </resources>

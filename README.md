@@ -90,8 +90,8 @@ allow it. After that the helper starts by itself whenever Shizuku runs.
 Either way it's gone after a restart of the phone (Shizuku can bring it back, the computer way means
 running the command again). Updating the launcher is fine, the helper restarts itself from the new
 version, and when you uninstall the launcher it ends too. It keeps the 5 minutes in memory only,
-writes nothing down, never goes online and talks to nobody but the launcher. "The helper is running" at
-the bottom of the list stops it.
+writes nothing down, never goes online and talks to nobody but the launcher. Tap "Helper" at the top of
+the screen to stop it.
 
 Percentages are of the whole phone, so 100% means all cores busy. RAM is what belongs to the app
 alone, without shared libraries and graphics memory.

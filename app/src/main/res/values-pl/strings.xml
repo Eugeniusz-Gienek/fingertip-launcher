@@ -318,7 +318,7 @@
     <string name="mon_computer_tip">Jeśli kończy się po odłączeniu telefonu: Opcje programisty → Domyślna konfiguracja USB → Bez przesyłania danych.</string>
     <string name="mon_share">Udostępnij</string>
     <string name="mon_helper_running">Pomocnik działa</string>
-    <string name="mon_helper_more">Dotknij, aby go zatrzymać</string>
+    <string name="mon_helper">Pomocnik</string>
     <string name="mon_helper_explain">Czuwa w tle, żeby ostatnie 5 minut było pod ręką, gdy będzie potrzebne. Kończy się sam po ponownym uruchomieniu telefonu.</string>
     <string name="mon_helper_stop">Zatrzymaj pomocnika</string>
 </resources>

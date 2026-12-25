@@ -318,7 +318,7 @@
     <string name="mon_computer_tip">अगर फ़ोन हटाते ही यह बंद हो जाए: डेवलपर विकल्प → डिफ़ॉल्ट USB कॉन्फ़िगरेशन → डेटा ट्रांसफ़र नहीं।</string>
     <string name="mon_share">शेयर करें</string>
     <string name="mon_helper_running">सहायक चल रहा है</string>
-    <string name="mon_helper_more">रोकने के लिए टैप करें</string>
+    <string name="mon_helper">सहायक</string>
     <string name="mon_helper_explain">यह बैकग्राउंड में देखता रहता है ताकि ज़रूरत पड़ने पर पिछले 5 मिनट मौजूद हों। फ़ोन रीस्टार्ट होने पर यह अपने आप बंद हो जाता है।</string>
     <string name="mon_helper_stop">सहायक को रोकें</string>
 </resources>

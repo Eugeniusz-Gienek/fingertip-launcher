@@ -318,7 +318,7 @@
     <string name="mon_computer_tip">Якщо він завершується, коли від’єднуєте телефон: Параметри розробника → Конфігурація USB за умовчанням → Без перенесення даних.</string>
     <string name="mon_share">Поділитися</string>
     <string name="mon_helper_running">Помічник працює</string>
-    <string name="mon_helper_more">Торкніться, щоб зупинити</string>
+    <string name="mon_helper">Помічник</string>
     <string name="mon_helper_explain">Він спостерігає у фоні, щоб останні 5 хвилин були під рукою, коли знадобляться. Сам завершується після перезапуску телефона.</string>
     <string name="mon_helper_stop">Зупинити помічника</string>
 </resources>

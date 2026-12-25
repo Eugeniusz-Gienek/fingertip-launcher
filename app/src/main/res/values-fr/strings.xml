@@ -318,7 +318,7 @@
     <string name="mon_computer_tip">S’il s’arrête quand vous débranchez le téléphone : Options pour les développeurs → Configuration USB par défaut → Aucun transfert de données.</string>
     <string name="mon_share">Partager</string>
     <string name="mon_helper_running">L’assistant tourne</string>
-    <string name="mon_helper_more">Touchez pour l’arrêter</string>
+    <string name="mon_helper">Assistant</string>
     <string name="mon_helper_explain">Il observe en arrière-plan pour que les 5 dernières minutes soient là quand vous en avez besoin. Il s’arrête de lui-même au redémarrage du téléphone.</string>
     <string name="mon_helper_stop">Arrêter l’assistant</string>
 </resources>

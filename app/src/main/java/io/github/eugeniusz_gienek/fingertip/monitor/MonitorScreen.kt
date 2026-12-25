@@ -97,6 +97,7 @@ internal class MonitorScreen(
     private lateinit var legend: LegendView
     private lateinit var temperature: LineView
     private lateinit var tabs: LinearLayout
+    private lateinit var helperPill: TextView
     private lateinit var needHelper: LinearLayout
     private lateinit var needText: TextView
 
@@ -180,10 +181,29 @@ internal class MonitorScreen(
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(4))
         }
-        top.addView(label(24f, MonitorColors.INK).apply {
-            text = activity.getString(R.string.mon_title)
-            setPadding(0, 0, 0, dp(10))
-        })
+        // The helper sits up here, not in the list: that one grows, shrinks and changes order all the time.
+        helperPill = label(13f, MonitorColors.INK).apply {
+            text = activity.getString(R.string.mon_helper)
+            contentDescription = activity.getString(R.string.mon_helper_running)
+            gravity = Gravity.CENTER
+            minHeight = dp(40)
+            setPadding(dp(14), dp(4), dp(14), dp(4))
+            background = pill(MonitorColors.PILL)
+            compoundDrawablePadding = dp(8)
+            setCompoundDrawablesRelativeWithIntrinsicBounds(GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(MonitorColors.ACCENT)
+                setSize(dp(8), dp(8))
+            }, null, null, null)
+            setOnClickListener { showHelper() }
+            visibility = View.GONE
+        }
+        top.addView(LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(40)
+            addView(label(24f, MonitorColors.INK).apply { text = activity.getString(R.string.mon_title) }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(helperPill, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(12) })
+        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
         cpu = MeterView(ctx, font, activity.getString(R.string.mon_cpu))
         ram = MeterView(ctx, font, activity.getString(R.string.mon_ram))
         swap = MeterView(ctx, font, activity.getString(R.string.mon_swap))
@@ -300,6 +320,7 @@ internal class MonitorScreen(
         graphPart.visibility = if (connected) View.VISIBLE else View.GONE
         tabs.visibility = graphPart.visibility
         needHelper.visibility = if (connected) View.GONE else View.VISIBLE
+        helperPill.visibility = if (connected) View.VISIBLE else View.GONE
     }
 
     // ---------------------------------------------------------------- filling in
@@ -382,7 +403,7 @@ internal class MonitorScreen(
             Tab.NOW -> cpuRows(s) { it.cpuNow }
             Tab.MEMORY -> memoryRows(s)
             Tab.SERVICES -> serviceRows()
-        } + Row(activity.getString(R.string.mon_helper_running), activity.getString(R.string.mon_helper_more), onClick = ::showHelper)
+        }
         rowAdapter.notifyDataSetChanged()
     }
 

@@ -318,7 +318,7 @@
     <string name="mon_computer_tip">如果拔除手機後它就結束：開發人員選項 → 預設 USB 設定 → 不進行資料傳輸。</string>
     <string name="mon_share">分享</string>
     <string name="mon_helper_running">小幫手正在執行</string>
-    <string name="mon_helper_more">輕觸即可停止</string>
+    <string name="mon_helper">小幫手</string>
     <string name="mon_helper_explain">它在背景記錄，讓您需要時能看到最近 5 分鐘。手機重新啟動後會自動結束。</string>
     <string name="mon_helper_stop">停止小幫手</string>
 </resources>

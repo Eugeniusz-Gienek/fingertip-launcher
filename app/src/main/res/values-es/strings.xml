@@ -318,7 +318,7 @@
     <string name="mon_computer_tip">Si termina al desconectar el teléfono: Opciones para desarrolladores → Configuración de USB predeterminada → Sin transferencia de datos.</string>
     <string name="mon_share">Compartir</string>
     <string name="mon_helper_running">El ayudante está en marcha</string>
-    <string name="mon_helper_more">Toca para detenerlo</string>
+    <string name="mon_helper">Ayudante</string>
     <string name="mon_helper_explain">Observa en segundo plano para que los últimos 5 minutos estén ahí cuando los necesites. Termina solo al reiniciar el teléfono.</string>
     <string name="mon_helper_stop">Detener el ayudante</string>
 </resources>

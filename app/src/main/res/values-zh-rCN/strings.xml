@@ -318,7 +318,7 @@
     <string name="mon_computer_tip">如果拔掉手机后它就结束：开发者选项 → 默认 USB 配置 → 不用于数据传输。</string>
     <string name="mon_share">分享</string>
     <string name="mon_helper_running">助手正在运行</string>
-    <string name="mon_helper_more">点按即可停止</string>
+    <string name="mon_helper">助手</string>
     <string name="mon_helper_explain">它在后台记录，以便您需要时能看到最近 5 分钟。手机重启后会自动结束。</string>
     <string name="mon_helper_stop">停止助手</string>
 </resources>

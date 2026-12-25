@@ -318,7 +318,7 @@
     <string name="mon_computer_tip">ケーブルを抜くと終了してしまう場合：開発者向けオプション → デフォルトのUSB設定 → データ転送なし</string>
     <string name="mon_share">共有</string>
     <string name="mon_helper_running">ヘルパーは動作中です</string>
-    <string name="mon_helper_more">タップして停止</string>
+    <string name="mon_helper">ヘルパー</string>
     <string name="mon_helper_explain">必要なときに過去5分間を見られるよう、バックグラウンドで記録しています。スマートフォンを再起動すると自動的に終了します。</string>
     <string name="mon_helper_stop">ヘルパーを停止</string>
 </resources>
