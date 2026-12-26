@@ -16,8 +16,12 @@ internal class Session(
     val tells: Boolean,
     /** µAh per hour off the cable during the last week; 0 if there's too little to tell. */
     val usual: Double,
+    /** The steps the counter moves in, µAh. */
+    val step: Int = 0,
 ) {
     val all: Part get() = Part(on.ms + off.ms, on.used + off.used)
+
+    val clear = Clear(on, off, step, full, plugged)
 
     fun percent(used: Double): Double = if (full > 0) used * 100 / full else 0.0
 
@@ -45,20 +49,22 @@ internal class Session(
         /** [raw]: the last week or so. [measured]: the capacity from past charges, µAh. [designMah]: 0 if unknown. */
         fun of(raw: List<Sample>, measured: Int, designMah: Int): Session? {
             val last = raw.lastOrNull() ?: return null
-            val tells = raw.mapTo(HashSet()) { it.charge }.size > 1 || last.charge > 0
+            val tells = BatteryMath.tells(raw) || last.charge > 0
             val samples = BatteryMath.normalize(raw, if (designMah > 0) designMah * 1000 else BatteryReport.SOME_BATTERY)
             var start = samples.lastIndex
             while (start > 0 && samples[start - 1].plugged == last.plugged) start--
             val (on, off) = BatteryMath.flow(samples.subList(start, samples.size))
             val week = BatteryMath.drain(samples, emptyList()).let { Part(it.on.ms + it.off.ms, it.on.used + it.off.used) }
+            val full = BatteryMath.full(samples, measured, designMah * 1000)
             return Session(
                 plugged = last.plugged,
                 since = samples[start].time,
                 on = on,
                 off = off,
-                full = BatteryMath.full(samples, measured, designMah * 1000),
+                full = full,
                 tells = tells,
                 usual = if (week.ms >= WEEK_ENOUGH_MS) week.rate else 0.0,
+                step = BatteryMath.step(samples, full),
             )
         }
     }

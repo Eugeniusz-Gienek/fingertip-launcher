@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.view.MotionEvent
 import io.github.eugeniusz_gienek.fingertip.monitor.MonitorColors
 import io.github.eugeniusz_gienek.fingertip.monitor.MonitorView
+import io.github.eugeniusz_gienek.fingertip.monitor.Sideways
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -91,12 +92,14 @@ internal class ColumnsView(context: Context, font: Typeface, private val color: 
         }
     }
 
+    private val sideways = Sideways(this)
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val now = when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
                 if (values.isEmpty()) return false
-                parent?.requestDisallowInterceptTouchEvent(true)
+                sideways.track(event)
                 ((event.x - plot.left) / plot.width() * values.size).toInt().coerceIn(values.indices)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> null

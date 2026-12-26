@@ -931,6 +931,7 @@ class MainActivity : Activity() {
             },
             openAppInfo = { openAppInfo(it, Process.myUid()) },
             openNote = { showBatteryNote(null) },
+            saveRecord = ::pickRecord,
             sleepAlert = { store.sleepAlert && allowed(LiveChannel.SLEEP) },
             switchSleepAlert = { on ->
                 if (!on) {
@@ -2725,6 +2726,7 @@ class MainActivity : Activity() {
             REQ_WALLPAPER -> setWallpaper(uri, pendingWallpaperTarget)
             REQ_EXPORT -> exportTo(uri)
             REQ_IMPORT -> importFrom(uri)
+            REQ_RECORD -> saveRecord(uri)
             REQ_ICON -> pendingIconKey?.let { onIconImagePicked(it, uri) }
         }
     }
@@ -3327,6 +3329,16 @@ class MainActivity : Activity() {
         REQ_EXPORT,
     )
 
+    private fun pickRecord() = startForResult(
+        Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv").putExtra(Intent.EXTRA_TITLE, "fingertip-battery.csv"),
+        REQ_RECORD,
+    )
+
+    private fun saveRecord(uri: Uri) = BatteryLog.save(this, uri) { ok ->
+        if (isDestroyed) return@save
+        if (ok) toast(getString(R.string.bat_record_saved)) else problem(getString(R.string.export_failed), R.string.bat_record_save, ::pickRecord)
+    }
+
     private fun pickImport() = startForResult(
         Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
         REQ_IMPORT,
@@ -3399,6 +3411,7 @@ class MainActivity : Activity() {
         const val REQ_WALLPAPER_ADD = 5
         const val REQ_PERM_PHOTOS = 6
         const val REQ_PERM_NOTIFY = 7
+        const val REQ_RECORD = 8
         const val STRIP_WIDTH_DP = 28
         const val DOCK_PAD_DP = 10
         const val MIN_APPS_FOR_STRIP = 15

@@ -120,13 +120,16 @@ internal class LiveNotification(private val context: Context) {
         val line = hint ?: slowed
         big.setTextViewText(R.id.live_line, line ?: "")
         big.setViewVisibility(R.id.live_line, if (line == null) View.GONE else View.VISIBLE)
-        big.setTextViewText(R.id.live_power, power?.let { it.now + "\n" + it.below } ?: "")
-        big.setViewVisibility(R.id.live_power, if (power == null) View.GONE else View.VISIBLE)
 
         // Android cuts off what's too tall. So first what matters most, then as many apps as fit.
         val scale = context.resources.configuration.fontScale
         var room = ROOM_DP - TITLE_DP * scale - (if (graph) GRAPH_DP else 0)
         room -= LINE_DP * scale * ((power?.below?.count { it == '\n' }?.plus(2) ?: 0) + if (line != null) 2 else 0)
+        // Why some averages aren't there yet: two lines, if they still fit.
+        val why = power?.why?.takeIf { room >= 2 * LINE_DP * scale }
+        if (why != null) room -= 2 * LINE_DP * scale
+        big.setTextViewText(R.id.live_power, power?.let { listOfNotNull(it.now, it.below, why).joinToString("\n") } ?: "")
+        big.setViewVisibility(R.id.live_power, if (power == null) View.GONE else View.VISIBLE)
         // With the battery in here too, RAM and swap share a line of text instead of having a meter each.
         val meters = settings.memory && power == null
         val memoryLine = settings.memory && power != null && room >= LINE_DP * scale

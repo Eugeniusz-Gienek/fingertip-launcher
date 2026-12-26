@@ -11,6 +11,8 @@ import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -201,12 +203,14 @@ internal class StackView(context: Context, font: Typeface, private val labels: L
         canvas.restore()
     }
 
+    private val sideways = Sideways(this)
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
                 if (ends.isEmpty()) return false
-                parent?.requestDisallowInterceptTouchEvent(true)
+                sideways.track(event)
                 val i = ends.indices.minByOrNull { abs(x((starts[it] + ends[it]) / 2) - event.x) }
                 if (i != touched) {
                     touched = i
@@ -368,5 +372,58 @@ internal class LegendView(context: Context, font: Typeface) : MonitorView(contex
             canvas.drawRoundRect(x, y + middle - square / 2, x + square, y + middle + square / 2, dp(2f), dp(2f), mark)
             canvas.drawText(name, x + square + dp(6f), y + middle - (label.ascent() + label.descent()) / 2, label)
         }
+    }
+}
+
+/**
+ * For a chart on a page that scrolls: a finger moving sideways is after the chart, which then keeps it. Up or
+ * down it's after the page, wherever it began.
+ */
+internal class Sideways(private val view: View) {
+    private val slop = ViewConfiguration.get(view.context).scaledTouchSlop
+    private var x = 0f
+    private var y = 0f
+
+    fun track(event: MotionEvent) {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            x = event.x
+            y = event.y
+        } else if (abs(event.x - x) > slop && abs(event.x - x) >= abs(event.y - y)) {
+            view.parent?.requestDisallowInterceptTouchEvent(true)
+        }
+    }
+}
+
+/** Next to each other, as wide as their words, and on to the next line when there's no more room. */
+@SuppressLint("ViewConstructor")
+internal class ChipsView(context: Context, private val gap: Int) : ViewGroup(context) {
+    /** Where each one goes; returns how tall it all gets. */
+    private fun place(width: Int, put: (View, Int, Int) -> Unit): Int {
+        var x = 0
+        var y = 0
+        var tall = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (x > 0 && x + c.measuredWidth > width) {
+                x = 0
+                y += tall + gap
+                tall = 0
+            }
+            put(c, x, y)
+            x += c.measuredWidth + gap
+            tall = max(tall, c.measuredHeight)
+        }
+        return y + tall
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+        for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), any)
+        setMeasuredDimension(width, place(width) { _, _, _ -> })
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        place(r - l) { c, x, y -> c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight) }
     }
 }

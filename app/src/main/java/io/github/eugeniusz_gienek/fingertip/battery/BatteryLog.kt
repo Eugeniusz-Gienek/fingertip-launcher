@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.HandlerThread
@@ -20,6 +21,10 @@ import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
+import java.io.IOException
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.math.abs
 
 /** The battery screen's few settings, in the launcher's preferences. */
 internal class BatterySettings(context: Context) {
@@ -37,7 +42,7 @@ internal class BatterySettings(context: Context) {
 }
 
 /** Samples of the last weeks, and every charge ever seen (those are few and small). */
-private class BatteryDb(context: Context) : SQLiteOpenHelper(context, "battery.db", null, 1) {
+private class BatteryDb(context: Context) : SQLiteOpenHelper(context, "battery.db", null, 2) {
     init {
         setWriteAheadLoggingEnabled(true)
     }
@@ -46,7 +51,7 @@ private class BatteryDb(context: Context) : SQLiteOpenHelper(context, "battery.d
         db.execSQL(
             "CREATE TABLE samples (time INTEGER NOT NULL, elapsed INTEGER NOT NULL, awake INTEGER NOT NULL, boot INTEGER NOT NULL, " +
                 "charge INTEGER NOT NULL, level INTEGER NOT NULL, tenths INTEGER NOT NULL, millivolts INTEGER NOT NULL, " +
-                "microamps INTEGER NOT NULL, plugged INTEGER NOT NULL, screen INTEGER NOT NULL)",
+                "microamps INTEGER NOT NULL, plugged INTEGER NOT NULL, screen INTEGER NOT NULL, mean INTEGER NOT NULL DEFAULT 0)",
         )
         db.execSQL("CREATE INDEX samples_time ON samples (time)")
         db.execSQL(
@@ -55,7 +60,12 @@ private class BatteryDb(context: Context) : SQLiteOpenHelper(context, "battery.d
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL("ALTER TABLE samples ADD COLUMN mean INTEGER NOT NULL DEFAULT 0")
+    }
+
+    /** An older launcher on top of a newer one: columns it doesn't know don't bother it. */
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     fun add(list: List<Sample>) = writableDatabase.run {
         beginTransaction()
@@ -73,6 +83,7 @@ private class BatteryDb(context: Context) : SQLiteOpenHelper(context, "battery.d
                     put("microamps", s.microamps)
                     put("plugged", if (s.plugged) 1 else 0)
                     put("screen", if (s.screenOn) 1 else 0)
+                    put("mean", s.mean)
                 })
             }
             setTransactionSuccessful()
@@ -83,14 +94,14 @@ private class BatteryDb(context: Context) : SQLiteOpenHelper(context, "battery.d
 
     /** In the order they were written, whatever the clock did. */
     fun samples(since: Long): List<Sample> = readableDatabase.rawQuery(
-        "SELECT time, elapsed, awake, boot, charge, level, tenths, millivolts, microamps, plugged, screen FROM samples WHERE time >= ? ORDER BY rowid",
+        "SELECT time, elapsed, awake, boot, charge, level, tenths, millivolts, microamps, plugged, screen, mean FROM samples WHERE time >= ? ORDER BY rowid",
         arrayOf(since.toString()),
     ).use { c ->
         List(c.count) {
             c.moveToNext()
             Sample(
                 c.getLong(0), c.getLong(1), c.getLong(2), c.getInt(3), c.getInt(4), c.getInt(5), c.getInt(6), c.getInt(7), c.getInt(8),
-                c.getInt(9) != 0, c.getInt(10) != 0,
+                c.getInt(9) != 0, c.getInt(10) != 0, c.getInt(11),
             )
         }
     }
@@ -132,7 +143,8 @@ private class BatteryDb(context: Context) : SQLiteOpenHelper(context, "battery.d
 
 /**
  * Writes the battery down while the launcher's process is around: whenever Android announces a change,
- * when the screen goes on or off, and once a minute while it's on. It never wakes the phone. Should
+ * when the screen goes on or off, and once a minute while it's on. While it's on and there's no cable, it also
+ * looks at the current every few seconds, because that jumps around. It never wakes the phone. Should
  * Android end the process, the battery's own counter goes on and the gap is worked out from it.
  *
  * Everything happens on one thread of its own.
@@ -141,6 +153,7 @@ private class BatteryDb(context: Context) : SQLiteOpenHelper(context, "battery.d
 internal object BatteryLog {
     private const val TAG = "FingertipBattery"
     private const val EVERY_MS = 60_000L
+    private const val CURRENT_MS = 5_000L
     private const val WEEK_MS = 7 * 86_400_000L
     const val KEEP_MS = 40 * 86_400_000L
 
@@ -154,6 +167,10 @@ internal object BatteryLog {
     private var db: BatteryDb? = null
     private var last: Sample? = null
     private val waiting = mutableListOf<Sample>()
+
+    /** The readings of the current since the last sample. */
+    private var currents = 0L
+    private var readings = 0
 
     /** The last week, while somebody wants to know the [session]. */
     private var recent: ArrayDeque<Sample>? = null
@@ -182,6 +199,18 @@ internal object BatteryLog {
             handler.removeCallbacks(this)
             look(null)
             if (last?.screenOn == true) handler.postDelayed(this, EVERY_MS)
+        }
+    }
+
+    private val current = object : Runnable {
+        override fun run() {
+            val app = context ?: return
+            val now = app.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
+            if (now != 0 && now != Int.MIN_VALUE) {
+                currents += abs(now.toLong())
+                readings++
+            }
+            handler.postDelayed(this, CURRENT_MS)
         }
     }
 
@@ -232,6 +261,7 @@ internal object BatteryLog {
             val app = context ?: return@post
             app.unregisterReceiver(receiver)
             handler.removeCallbacks(tick)
+            handler.removeCallbacks(current)
             save(app)
             context = null
             last = null
@@ -259,6 +289,29 @@ internal object BatteryLog {
             val samples = guard { open(app).samples(System.currentTimeMillis() - KEEP_MS) }.orEmpty()
             use(samples, guard { open(app).charges() }.orEmpty())
         }
+    }
+
+    /** The samples as a table for a spreadsheet or a script, one line each, just as they were written down. */
+    fun save(from: Context, to: Uri, done: (Boolean) -> Unit) = read(from) { samples, _ ->
+        val zone = ZoneId.systemDefault()
+        val ok = try {
+            (from.contentResolver.openOutputStream(to, "wt") ?: throw IOException("no stream")).bufferedWriter().use { out ->
+                out.write("time,unix_ms,uptime_ms,awake_ms,boot,charge_uah,level_percent,temperature_c,millivolts,current_ua,average_current_ua,plugged,screen_on\n")
+                for (s in samples) {
+                    out.write(
+                        listOf(
+                            Instant.ofEpochMilli(s.time).atZone(zone).toLocalDateTime().withNano(0), s.time, s.elapsed, s.awake, s.boot, s.charge, s.level,
+                            s.tenths / 10.0, s.millivolts, s.microamps, s.mean, if (s.plugged) 1 else 0, if (s.screenOn) 1 else 0,
+                        ).joinToString(",", postfix = "\n"),
+                    )
+                }
+            }
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "couldn't save the record", e)
+            false
+        }
+        Handler(Looper.getMainLooper()).post { done(ok) }
     }
 
     /** For tests: a record made up beforehand. */
@@ -304,6 +357,7 @@ internal object BatteryLog {
             microamps = property(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW),
             plugged = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0,
             screenOn = app.getSystemService(PowerManager::class.java)?.isInteractive != false,
+            mean = if (readings > 0) (currents / readings).toInt() else 0,
         )
         val before = last
         val turned = before == null || before.plugged != now.plugged || before.screenOn != now.screenOn
@@ -311,10 +365,17 @@ internal object BatteryLog {
         if (!turned && before!!.level == now.level && now.elapsed - before.elapsed < EVERY_MS - 5_000) return
         last = now
         waiting += now
+        currents = 0
+        readings = 0
+        if (turned) {
+            handler.removeCallbacks(current)
+            // Not right away: waking up takes a lot for a moment, and that would count for five seconds.
+            if (now.screenOn && !now.plugged) handler.postDelayed(current, CURRENT_MS / 2)
+        }
         if (turned || waiting.size >= 10) save(app)
         if (before != null && before.plugged && !now.plugged) settle(app)
         if (before != null && !before.screenOn && now.screenOn && !now.plugged) {
-            SleepWatch.check(app) { guard { open(app).samples(now.time - 2 * 86_400_000L) }.orEmpty() }
+            guard { SleepWatch.check(app) { open(app).samples(now.time - 2 * 86_400_000L) } }
         }
         recent?.let {
             it += now

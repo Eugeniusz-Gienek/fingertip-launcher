@@ -19,6 +19,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
 import android.text.format.DateUtils
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -31,6 +32,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import io.github.eugeniusz_gienek.fingertip.R
+import io.github.eugeniusz_gienek.fingertip.monitor.ChipsView
 import io.github.eugeniusz_gienek.fingertip.monitor.Formats
 import io.github.eugeniusz_gienek.fingertip.monitor.HeatLog
 import io.github.eugeniusz_gienek.fingertip.monitor.HelperClient
@@ -61,6 +63,8 @@ internal class BatteryScreen(
     /** Will there be a word if the phone hardly sleeps? And switching that. */
     private val sleepAlert: () -> Boolean,
     private val switchSleepAlert: (Boolean) -> Unit,
+    /** Asks where to put the record as a file, and does it. */
+    private val saveRecord: () -> Unit,
 ) {
     private val kit = Kit(activity, font)
     private val formats = Formats(activity)
@@ -230,7 +234,9 @@ internal class BatteryScreen(
         val on = lasts(percent, r?.onRate ?: 0.0)
         val off = lasts(percent, r?.offRate ?: 0.0)
         remaining.text = when {
-            heat.charging || on == 0L -> ""
+            heat.charging -> ""
+            // Nothing recorded at all: the screen offers to start that anyway.
+            on == 0L -> if (r != null && r.since > 0) text(R.string.bat_left_early) else ""
             off == 0L -> text(R.string.bat_left_on, formats.duration(on))
             else -> text(R.string.bat_left, formats.duration(on), formats.duration(off))
         }
@@ -243,7 +249,14 @@ internal class BatteryScreen(
     private fun load() {
         val design = Battery.design(activity)
         BatteryLog.read(activity) { samples, charges ->
-            val r = BatteryReport.make(samples, charges, design, ZoneId.systemDefault()) { from, to -> Battery.usage(activity, from, to) }
+            val r = try {
+                BatteryReport.make(samples, charges, design, ZoneId.systemDefault()) { from, to -> Battery.usage(activity, from, to) }
+            } catch (e: RuntimeException) {
+                // Whatever is wrong with the record: this is somebody's home screen, and it has to stay up.
+                Log.e("FingertipBattery", "couldn't make sense of the battery record", e)
+                main.post { if (isShowing && !touching) broken() }
+                return@read
+            }
             val health = HelperClient.batteryHealth()
             askWhoIsAwake()
             val names = r.drain?.apps.orEmpty().take(MAX_APPS * 2).associate { it.app to nameElsewhere(it.app) }
@@ -288,6 +301,14 @@ internal class BatteryScreen(
         recorder(r)
     }
 
+    private fun broken() {
+        report = null
+        body.removeAllViews()
+        section(R.string.bat_record)
+        note(text(R.string.bat_record_broken))
+        add(chips(kit.chip(text(R.string.bat_record_save)) { saveRecord() }, kit.chip(text(R.string.bat_record_delete)) { confirmDelete() }), 12)
+    }
+
     private fun section(title: Int, aside: String = "") {
         body.addView(View(activity).apply { setBackgroundColor(MonitorColors.LINE) }, LinearLayout.LayoutParams(MATCH_PARENT, kit.dp(1)).apply { topMargin = kit.dp(18) })
         body.addView(LinearLayout(activity).apply {
@@ -301,10 +322,7 @@ internal class BatteryScreen(
 
     private fun add(v: View, above: Int = 0) = body.addView(v, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = kit.dp(above) })
 
-    /** Next to each other, as wide as their words. */
-    private fun chips(vararg chips: View) = LinearLayout(activity).apply {
-        for (c in chips) addView(c, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = kit.dp(8) })
-    }
+    private fun chips(vararg chips: View) = ChipsView(activity, kit.dp(8)).apply { chips.forEach(::addView) }
 
     private fun askToRecord() {
         section(R.string.bat_record_title)
@@ -457,14 +475,21 @@ internal class BatteryScreen(
             return
         }
         val blue = MonitorColors.APPS[0]
-        val fastest = maxOf(d.on.rate, d.off.rate, 1.0)
-        fun rate(p: Part) = text(R.string.bat_per_hour, formats.percent(r.percent(p.rate).toFloat(), 1))
-        fun used(p: Part) = formats.duration(p.ms) + " · " + formats.percent(r.percent(p.used).toFloat(), 0)
-        if (d.on.ms > 0) add(kit.row(text(R.string.bat_screen_on), used(d.on), rate(d.on), (d.on.rate / fastest).toFloat(), blue))
-        if (d.off.ms > 0) {
-            val asleep = text(R.string.bat_asleep, formats.percent(d.off.asleep * 100f / d.off.ms, 0))
-            add(kit.row(text(R.string.bat_screen_off), used(d.off) + " · " + asleep, rate(d.off), (d.off.rate / fastest).toFloat(), blue))
+        val clear = listOfNotNull(d.on.takeIf { r.clear?.on == true }, d.off.takeIf { r.clear?.off == true })
+        val fastest = maxOf(clear.maxOfOrNull { it.rate } ?: 0.0, 1.0)
+        fun part(title: Int, p: Part, more: String? = null) {
+            val known = p in clear
+            val sub = listOfNotNull(
+                if (p.ms >= 1000) formats.duration(p.ms) else null,
+                if (known) formats.percent(r.percent(p.used).toFloat(), 0) else text(R.string.bat_early),
+                more,
+            )
+            val rate = if (known) text(R.string.bat_per_hour, formats.percent(r.percent(p.rate).toFloat(), 1)) else "–"
+            add(kit.row(text(title), sub.joinToString(" · "), rate, if (known) (p.rate / fastest).toFloat() else 0f, blue))
         }
+        part(R.string.bat_screen_on, d.on)
+        part(R.string.bat_screen_off, d.off, if (d.off.ms >= 60_000) text(R.string.bat_asleep, formats.percent(d.off.asleep * 100f / d.off.ms, 0)) else null)
+        if (clear.size < 2) note(text(R.string.bat_early_why))
 
         section(R.string.bat_apps)
         if (!Battery.usageAllowed(activity)) {
@@ -629,6 +654,7 @@ internal class BatteryScreen(
         add(
             chips(
                 kit.chip(text(if (settings.record) R.string.bat_record_stop else R.string.bat_record_start)) { record(!settings.record) },
+                kit.chip(text(R.string.bat_record_save)) { saveRecord() },
                 kit.chip(text(R.string.bat_record_delete)) { confirmDelete() },
             ), 12,
         )

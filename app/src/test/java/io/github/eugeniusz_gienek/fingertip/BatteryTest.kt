@@ -6,12 +6,18 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteDatabase
+import android.graphics.Typeface
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Looper
+import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.TextView
 import io.github.eugeniusz_gienek.fingertip.battery.Battery
 import io.github.eugeniusz_gienek.fingertip.battery.BatteryLog
@@ -19,11 +25,14 @@ import io.github.eugeniusz_gienek.fingertip.battery.BatteryMath
 import io.github.eugeniusz_gienek.fingertip.battery.BatteryReport
 import io.github.eugeniusz_gienek.fingertip.battery.BatterySettings
 import io.github.eugeniusz_gienek.fingertip.battery.Charge
+import io.github.eugeniusz_gienek.fingertip.battery.Clear
 import io.github.eugeniusz_gienek.fingertip.battery.ColumnsView
 import io.github.eugeniusz_gienek.fingertip.battery.HealthView
+import io.github.eugeniusz_gienek.fingertip.battery.Part
 import io.github.eugeniusz_gienek.fingertip.battery.Sample
 import io.github.eugeniusz_gienek.fingertip.battery.Session
 import io.github.eugeniusz_gienek.fingertip.battery.UsageMark
+import io.github.eugeniusz_gienek.fingertip.monitor.ChipsView
 import io.github.eugeniusz_gienek.fingertip.monitor.HelperClient
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -42,6 +51,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowDialog
+import java.io.ByteArrayOutputStream
 import java.time.Duration
 import java.time.ZoneId
 import java.util.concurrent.CountDownLatch
@@ -57,12 +67,14 @@ private class Pretend(var time: Long, val capacity: Int, var charge: Double, val
     val samples = mutableListOf<Sample>()
     private var elapsed = 1_000_000L
     private var awake = 500_000L
+    private var mean = 0
 
     /** [rate]: µAh per hour, going out if negative. Asleep for [asleep] of the time. */
     fun go(ms: Long, rate: Double, screen: Boolean, plugged: Boolean = false, asleep: Double = 0.0, watts: Double = 10.0, tenths: Int = 300) {
         var left = ms
         while (left > 0) {
-            sample(screen, plugged, watts, tenths)
+            sample(screen, plugged, if (plugged) watts else abs(rate) / 1_000_000 * 4, tenths)
+            mean = if (screen && !plugged) abs(rate).toInt() else 0
             val step = minOf(MIN, left)
             time += step
             elapsed += step
@@ -74,7 +86,7 @@ private class Pretend(var time: Long, val capacity: Int, var charge: Double, val
 
     fun sample(screen: Boolean, plugged: Boolean, watts: Double = 1.0, tenths: Int = 300) {
         samples += Sample(
-            time, elapsed, awake, boot, charge.toInt(), (charge * 100 / capacity + 1e-9).toInt(), tenths, 4000, (watts / 4 * 1_000_000).toInt(), plugged, screen,
+            time, elapsed, awake, boot, charge.toInt(), (charge * 100 / capacity + 1e-9).toInt(), tenths, 4000, (watts / 4 * 1_000_000).toInt(), plugged, screen, mean,
         )
     }
 }
@@ -352,6 +364,119 @@ class BatteryMathTest {
     }
 
     @Test
+    fun aRateNeedsEnoughToGoBy() {
+        fun clear(ms: Long, used: Double, step: Int = 1_000, plugged: Boolean = false) = Clear(Part(), Part(ms, used), step, 4_500_000, plugged).off
+        assertFalse("too short", clear(30_000, 9_000.0))
+        assertTrue(clear(2 * MIN, 8_000.0))
+        assertFalse("one step more or less would change everything", clear(2 * MIN, 2_000.0))
+        assertTrue("half an hour of deep sleep", clear(30 * MIN, 2_000.0))
+        assertFalse("off the cable something is always used", clear(3 * HOUR, 0.0))
+        assertFalse(clear(3 * HOUR, -1_000.0))
+        assertTrue("full and on the cable, it's really nothing", clear(10 * MIN, 0.0, plugged = true))
+        // A phone that only knows percents.
+        assertFalse(clear(20 * MIN, 45_000.0, step = 45_000))
+        assertTrue(clear(20 * MIN, 180_000.0, step = 45_000))
+        assertTrue(clear(4 * HOUR, 45_000.0, step = 45_000))
+
+        // The current is known right away; what's left for the rest only when a late counter doesn't matter any more.
+        fun after(on: Long, off: Long) = Clear(Part(on, 300_000.0 * on / HOUR, measured = true), Part(off, 40_000.0 * off / HOUR), 1_000, 4_500_000, false)
+            .let { listOf(it.on, it.off, it.all) }
+        assertEquals(listOf(true, false, true), after(on = 2 * MIN, off = 0))
+        assertEquals(listOf(true, false, false), after(on = 100_000, off = 70_000))
+        assertEquals(listOf(true, true, true), after(on = 5 * MIN, off = 40 * MIN))
+
+        fun samples(vararg charge: Int) = charge.mapIndexed { i, c -> Sample(start + i * MIN, i * MIN, i * MIN, 1, c, 90, 0, 0, 0, false, true) }
+        assertEquals(1_000, BatteryMath.step(samples(4_000_000, 3_996_000, 3_996_000, 3_995_000, 3_990_000), 4_500_000))
+        assertEquals("never moved", 45_000, BatteryMath.step(samples(4_000_000, 4_000_000), 4_500_000))
+    }
+
+    /**
+     * A day of short looks at the phone: half a minute at 300 mA, then four minutes at 40 mA with the screen off. The
+     * counter only knows whole mAh and tells what was a minute ago. [current]: does the phone say how much flows?
+     */
+    private fun shortLooks(current: Boolean, looks: Int = 60, wrong: Double = 1.0): List<Sample> {
+        val out = mutableListOf<Sample>()
+        val really = ArrayDeque<Double>() // the last minute, second by second
+        var charge = 4_400_000.0
+        var second = 0L
+        fun sample(screen: Boolean, mean: Double, now: Double) {
+            val known = (really.firstOrNull() ?: charge).toInt() / 1_000 * 1_000
+            out += Sample(
+                start + second * 1000, second * 1000, second * 1000, 1, known, known / 45_000, 300, 4300,
+                if (current) (now * wrong).toInt() else 0, false, screen, if (current) (mean * wrong).toInt() else 0,
+            )
+        }
+        fun pass(seconds: Int, microamps: Double) = repeat(seconds) {
+            really += charge
+            if (really.size > 60) really.removeFirst()
+            charge -= microamps / 3600
+            second++
+        }
+        repeat(looks) { n ->
+            val lit = 300_000.0 + if (n % 2 == 0) 40_000 else -40_000
+            sample(true, 0.0, 1_400_000.0) // waking up takes a lot for a moment
+            pass(30, lit)
+            sample(false, lit, 90_000.0)
+            pass(240, 40_000.0)
+        }
+        sample(true, 0.0, 1_400_000.0)
+        return out
+    }
+
+    @Test
+    fun shortLooksAreNotBookedAsScreenOff() {
+        // What a late counter alone makes of it: next to nothing with the screen on.
+        val (wrongOn, wrongOff) = BatteryMath.flow(shortLooks(current = false))
+        assertFalse(wrongOn.measured)
+        assertTrue("${wrongOn.rate}", wrongOn.rate < 100_000)
+        assertTrue("${wrongOff.rate}", wrongOff.rate > 60_000)
+
+        val samples = shortLooks(current = true)
+        val (on, off) = BatteryMath.flow(samples)
+        assertTrue(on.measured)
+        near(300_000.0, on.rate, 3_000.0)
+        near(40_000.0, off.rate, 2_000.0)
+        // Together it's still what the counter says.
+        near((samples.first().charge - samples.last().charge).toDouble(), on.used + off.used, 1.0)
+        // The battery screen goes by the same.
+        val drain = BatteryMath.drain(samples, emptyList())
+        near(on.rate, drain.on.rate, 1.0)
+        near(off.rate, drain.off.rate, 1.0)
+        // And so does the notification.
+        val s = Session.of(samples, 0, 4500)!!
+        assertTrue(s.clear.on && s.clear.off && s.clear.all)
+
+        // Three minutes in: the current is known, the rest isn't yet.
+        val early = Session.of(shortLooks(current = true, looks = 1).let { it.dropLast(1) + Sample(start + 130_000, 130_000, 130_000, 1, 4_399_000, 97, 300, 4300, 9, false, true) }, 0, 4500)!!
+        assertEquals(listOf(false, false, false), listOf(early.clear.on, early.clear.off, early.clear.all))
+    }
+
+    @Test
+    fun aCurrentThatCannotBeTrueIsNotBelieved() {
+        val (on, _) = BatteryMath.flow(shortLooks(current = true, looks = 200, wrong = 10.0))
+        assertFalse(on.measured)
+        // Older records don't have the average: then the once-a-minute reading does.
+        val old = (0..60).map { Sample(start + it * MIN, it * MIN, it * MIN, 1, 4_400_000 - it * 5_000, 97, 300, 4300, -310_000, false, it < 60) }
+        val (then, _) = BatteryMath.flow(old)
+        assertTrue(then.measured)
+        near(310_000.0, then.rate, 1_000.0)
+    }
+
+    @Test
+    fun aCounterBelowZeroIsFine() {
+        // Some phones count from wherever they were when they started.
+        val b = weeks()
+        val real = BatteryMath.charges(b.samples)
+        val low = b.samples.map { Sample(it.time, it.elapsed, it.awake, it.boot, it.charge - 4_400_000, it.level, it.tenths, it.millivolts, it.microamps, it.plugged, it.screenOn) }
+        val same = BatteryMath.charges(low)
+        assertEquals(real.map { it.from to it.gained }, same.map { it.from to it.gained })
+        val r = BatteryReport.make(b.samples.map { Sample(it.time, it.elapsed, it.awake, it.boot, it.charge - 9_000_000, it.level, 300, 4000, 1, it.plugged, it.screenOn) }, emptyList(), 5000, ZoneId.of("UTC")) { _, _ -> emptyList() }
+        assertTrue(r.charges.isNotEmpty())
+        assertFalse("nothing made up about its health", r.tells)
+        assertEquals(0, r.capacity)
+    }
+
+    @Test
     fun nothingRecordedNothingClaimed() {
         val r = BatteryReport.make(emptyList(), emptyList(), 5000, ZoneId.of("UTC")) { _, _ -> emptyList() }
         assertEquals(0L, r.since)
@@ -449,6 +574,133 @@ class BatteryScreenTest {
     }
 
     private fun shown(id: Int, vararg args: Any) = assertTrue("${app.getString(id, *args)} in ${texts()}", texts().any { app.getString(id, *args) in it })
+
+    private fun current(microamps: Int) =
+        shadowOf(app.getSystemService(BatteryManager::class.java)).setIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW, microamps)
+
+    private fun screen(on: Boolean) {
+        shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(on)
+        app.sendBroadcast(Intent(if (on) Intent.ACTION_SCREEN_ON else Intent.ACTION_SCREEN_OFF))
+        settle()
+    }
+
+    @Test
+    fun theCurrentIsReadWhileTheScreenIsOn() {
+        settings.record = true
+        BatteryLog.start(app)
+        settle()
+        for (now in listOf(-200_000, -400_000, -300_000, -300_000)) {
+            current(now)
+            shadowOf(BatteryLog.looper).idleFor(Duration.ofSeconds(5))
+        }
+        current(-30_000)
+        screen(on = false)
+        val dark = record().first.last { !it.screenOn }
+        assertEquals("the average, not the moment", 300_000, dark.mean)
+        // Nobody reads anything while the screen is off, and the next look starts afresh.
+        shadowOf(BatteryLog.looper).idleFor(Duration.ofSeconds(60))
+        screen(on = true)
+        assertEquals(0, record().first.last { it.screenOn }.mean)
+        BatteryLog.stop()
+        settle()
+    }
+
+    @Test
+    fun aRecordFromBeforeGoesOn() {
+        // As 1.2.0 wrote it.
+        app.getDatabasePath("battery.db").apply { parentFile!!.mkdirs() }.let { SQLiteDatabase.openOrCreateDatabase(it, null) }.use { db ->
+            db.execSQL(
+                "CREATE TABLE samples (time INTEGER NOT NULL, elapsed INTEGER NOT NULL, awake INTEGER NOT NULL, boot INTEGER NOT NULL, " +
+                    "charge INTEGER NOT NULL, level INTEGER NOT NULL, tenths INTEGER NOT NULL, millivolts INTEGER NOT NULL, " +
+                    "microamps INTEGER NOT NULL, plugged INTEGER NOT NULL, screen INTEGER NOT NULL)",
+            )
+            db.execSQL(
+                "CREATE TABLE charges (start INTEGER PRIMARY KEY, stop INTEGER NOT NULL, ms INTEGER NOT NULL, from_level INTEGER NOT NULL, " +
+                    "to_level INTEGER NOT NULL, gained INTEGER NOT NULL, capacity INTEGER NOT NULL, max_tenths INTEGER NOT NULL, peak_watts REAL NOT NULL)",
+            )
+            db.execSQL("INSERT INTO samples VALUES (${System.currentTimeMillis() - 60_000}, 1, 1, 1, 3700000, 81, 300, 4000, -5, 0, 1)")
+            db.version = 1
+        }
+        settings.record = true
+        BatteryLog.start(app)
+        settle()
+        val levels = record().first.map { it.level }
+        assertEquals(listOf(81, 80), levels.distinct())
+        assertEquals(0, record().first.first().mean)
+    }
+
+    @Test
+    fun theRecordCanBeSavedAsATable() {
+        tenDays()
+        settle()
+        val uri = Uri.parse("content://somewhere/fingertip-battery.csv")
+        val out = ByteArrayOutputStream()
+        shadowOf(app.contentResolver).registerOutputStream(uri, out)
+        var done: Boolean? = null
+        BatteryLog.save(app, uri) { done = it }
+        settle()
+        assertEquals(true, done)
+        val lines = out.toString().trim().lines()
+        assertEquals(record().first.size + 1, lines.size)
+        assertEquals(13, lines[0].split(",").size)
+        val first = lines[1].split(",")
+        val s = record().first.first()
+        assertEquals(13, first.size)
+        assertEquals(s.time.toString() to s.charge.toString(), first[1] to first[5])
+    }
+
+    @Test
+    fun aChartOnlyKeepsAFingerThatMovesSideways() {
+        var kept = false
+        val page = object : FrameLayout(app) {
+            override fun requestDisallowInterceptTouchEvent(disallow: Boolean) {
+                if (disallow) kept = true
+            }
+        }
+        val chart = ColumnsView(app, Typeface.DEFAULT, 0).apply { set(floatArrayOf(1f, 2f, 3f), 4f, "4", "0", "a", "b") }
+        page.addView(chart)
+        page.measure(View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY))
+        page.layout(0, 0, 600, 400)
+        fun touch(action: Int, x: Float, y: Float) = MotionEvent.obtain(0, 0, action, x, y, 0).let { chart.onTouchEvent(it) }
+        touch(MotionEvent.ACTION_DOWN, 300f, 200f)
+        touch(MotionEvent.ACTION_MOVE, 310f, 80f)
+        assertFalse("up is for the page", kept)
+        touch(MotionEvent.ACTION_CANCEL, 310f, 80f)
+        touch(MotionEvent.ACTION_DOWN, 300f, 200f)
+        touch(MotionEvent.ACTION_MOVE, 420f, 210f)
+        assertTrue(kept)
+    }
+
+    @Test
+    fun buttonsGoOnToTheNextLine() {
+        val row = ChipsView(app, 10)
+        repeat(3) { row.addView(TextView(app).apply { width = 200; height = 40 }) }
+        fun lines(width: Int): List<Pair<Int, Int>> {
+            row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            row.layout(0, 0, row.measuredWidth, row.measuredHeight)
+            return (0..2).map { row.getChildAt(it).left to row.getChildAt(it).top }
+        }
+        assertEquals(listOf(0 to 0, 210 to 0, 420 to 0), lines(620))
+        assertEquals(40, row.measuredHeight)
+        assertEquals(listOf(0 to 0, 210 to 0, 0 to 50), lines(619))
+        assertEquals(90, row.measuredHeight)
+    }
+
+    @Test
+    fun aBrokenRecordDoesNotTakeTheLauncherDown() {
+        settings.record = true
+        val a = home()
+        a.showBattery()
+        settle()
+        val screen = MainActivity::class.java.getDeclaredField("battery").apply { isAccessible = true }.get(a)
+        screen.javaClass.getDeclaredMethod("broken").apply { isAccessible = true }.invoke(screen)
+        // It says so, and there's a way out.
+        shown(R.string.bat_record_broken)
+        tap(R.string.bat_record_save)
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, shadowOf(a).nextStartedActivityForResult.intent.action)
+        tap(R.string.bat_record_delete)
+        assertEquals(app.getString(R.string.bat_record_delete_ask), shadowOf(ShadowAlertDialog.getLatestAlertDialog()).message.toString())
+    }
 
     @Test
     fun nothingIsWrittenUntilYouSaySo() {

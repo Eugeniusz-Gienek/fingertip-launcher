@@ -512,4 +512,10 @@
     <string name="wake_bluetooth_do">藍牙晶片讓手機一直忙碌。手錶、耳機或附近的裝置都可能造成這種情況。請關閉藍牙一兩個小時，看看手機是否睡得更好。</string>
     <string name="wake_wifi">Wi-Fi</string>
     <string name="wake_wifi_do">網路裡有東西不停地與手機通訊：保持連線的應用程式，或家中通訊頻繁的裝置。請關閉 Wi-Fi 一兩個小時，看看手機是否睡得更好。</string>
+    <string name="bat_early">暫時無法判斷</string>
+    <string name="bat_early_why">電池以小幅度計數，需要過一會兒才能得出可靠的平均值。</string>
+    <string name="bat_left_early">還能用多久：暫時無法判斷。需要在未接線且螢幕開啟的狀態下使用半小時。</string>
+    <string name="bat_record_save">儲存為 CSV</string>
+    <string name="bat_record_saved">已儲存電池記錄</string>
+    <string name="bat_record_broken">電池記錄中有資料對不上，因此無法顯示。如果想回報此問題，請先將其儲存為檔案，然後刪除。之後會重新開始記錄。</string>
 </resources>

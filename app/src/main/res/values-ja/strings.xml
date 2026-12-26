@@ -512,4 +512,10 @@
     <string name="wake_bluetooth_do">Bluetoothチップがスマートフォンを動かし続けていました。時計やイヤホン、近くの機器が原因のことがあります。1～2時間Bluetoothをオフにして、改善するか試してください。</string>
     <string name="wake_wifi">Wi-Fi</string>
     <string name="wake_wifi_do">ネットワーク上の何かがスマートフォンに話しかけ続けていました。常時接続のアプリや、家の中の通信の多い機器などです。1～2時間Wi-Fiをオフにして、改善するか試してください。</string>
+    <string name="bat_early">まだ判断できません</string>
+    <string name="bat_early_why">バッテリーは小刻みに計測するため、信頼できる平均が出るまで少し時間がかかります。</string>
+    <string name="bat_left_early">あとどのくらい持つか: まだ判断できません。ケーブルなしで画面オンの状態が30分必要です。</string>
+    <string name="bat_record_save">CSV で保存</string>
+    <string name="bat_record_saved">バッテリーの記録を保存しました</string>
+    <string name="bat_record_broken">バッテリーの記録に矛盾があるため、表示できるものがありません。報告する場合はファイルとして保存し、その後削除してください。記録は最初からやり直されます。</string>
 </resources>

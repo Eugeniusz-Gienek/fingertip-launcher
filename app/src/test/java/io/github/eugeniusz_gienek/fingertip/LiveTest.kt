@@ -223,7 +223,9 @@ class LiveTest {
         val lines = BatteryNotification(app).lines(charging, true, HeatLog.Now(35f, 5.0, true, 0, amps = 1.162, level = 93))
         assertTrue(lines.now, lines.now.startsWith("Now: +1,162 mA"))
         assertEquals("Average: +760 mA · +18.1%/h (+380 mAh)", lines.average)
-        assertEquals(1, lines.rest.size)
+        // The screen hasn't been on at all: that's said, not left out.
+        assertEquals(listOf("Screen on: too early to tell", "Screen off: +760 mA · +18.1%/h"), lines.rest)
+        assertEquals(app.getString(R.string.bat_early_why), lines.why)
     }
 
     @Test
@@ -235,11 +237,31 @@ class LiveTest {
         assertTrue(none.rest.isEmpty())
         // Recording, but the cable has only just come out.
         val fresh = b.lines(Session(false, 1, Part(20_000, 900.0), Part(), 4_200_000, true, 0.0), true, discharging)
-        assertTrue(fresh.average, fresh.average.startsWith("96% · 30.0"))
+        assertEquals("Average: too early to tell", fresh.average)
+        assertEquals(listOf("Screen on: too early to tell", "Screen off: too early to tell"), fresh.rest)
+        val words = b.build(fresh, discharging).extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString().lines()
+        assertEquals(4, words.size)
+        assertEquals(app.getString(R.string.bat_early_why), words.last())
+        // The record is on, but nothing has come from it yet.
+        assertEquals("Average: too early to tell", b.lines(null, true, discharging).average)
         // No mA from this phone, and no counter either: percents still work.
         val coarse = b.lines(Session(false, 1, Part(hour, 400_000.0), Part(), 4_000_000, false, 0.0), true, HeatLog.Now(null, null, false, 0, null, 50))
         assertTrue(coarse.now, coarse.now.startsWith("Now: 50% ("))
         assertEquals("Average: −10.0%/h", coarse.average)
+    }
+
+    @Test
+    fun nothingCountedYetIsNotZero() {
+        // From a real phone, 2:50 after unplugging. The current is known by then, the counter has hardly moved.
+        val s = Session(false, 1, Part(98_000, 7_900.0, measured = true), Part(72_000, 0.0), 4_550_000, true, 240_000.0, step = 1_000)
+        val lines = BatteryNotification(app).lines(s, true, discharging)
+        assertEquals("Average: too early to tell", lines.average)
+        assertEquals(listOf("Screen on: −290 mA · −6.4%/h", "Screen off: too early to tell"), lines.rest)
+        assertEquals(app.getString(R.string.bat_early_why), lines.why)
+        val all = big(LiveNotification(app).build(snapshot, null, heat, lines))
+        assertTrue(all.toString(), all.any { lines.below in it && it.endsWith(lines.why!!) })
+        // Everything known: nothing to explain.
+        assertEquals(null, BatteryNotification(app).lines(session, true, discharging).why)
     }
 
     @Test

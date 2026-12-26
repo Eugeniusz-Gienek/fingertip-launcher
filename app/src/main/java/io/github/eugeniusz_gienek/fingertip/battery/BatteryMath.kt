@@ -28,6 +28,8 @@ internal class Sample(
     val microamps: Int,
     val plugged: Boolean,
     val screenOn: Boolean,
+    /** The average current since the sample before, measured while the screen was on, without a sign. 0 if it wasn't. */
+    val mean: Int = 0,
 ) {
     /** ms from this sample to a later one. The clock may have been set in between, the phone's uptime can't be. */
     fun until(later: Sample): Long = max(0, if (boot == later.boot) later.elapsed - elapsed else later.time - time)
@@ -57,10 +59,36 @@ internal class Charge(
     val points: Int get() = toLevel - fromLevel
 }
 
-/** Screen on or screen off: how long, how much. */
-internal class Part(var ms: Long = 0, var used: Double = 0.0, var asleep: Long = 0) {
+/** Screen on or screen off: how long, how much. [measured]: by the current, not by the charge counter. */
+internal class Part(var ms: Long = 0, var used: Double = 0.0, var asleep: Long = 0, var measured: Boolean = false) {
     /** µAh per hour. */
     val rate: Double get() = if (ms <= 0) 0.0 else used / (ms / 3_600_000.0)
+}
+
+/**
+ * Is there enough to go by for a rate with the screen [on], [off], and for both together?
+ *
+ * The charge counter moves in steps of [step] and may come a minute late, so it's always a bit off. That has to
+ * be little next to what was used, or little per hour. And off the cable something is always used: if nothing
+ * was counted, it's just too early.
+ */
+internal class Clear(on: Part, off: Part, step: Int, private val full: Int, private val plugged: Boolean) {
+    private val doubt = step + if (on.measured) on.rate / 60 else 0.0
+
+    val on: Boolean = clear(on.ms, on.used, if (on.measured) 0.0 else doubt)
+    val off: Boolean = clear(off.ms, off.used, doubt)
+    val all: Boolean = this.on && off.ms * 10 < on.ms || clear(on.ms + off.ms, on.used + off.used, doubt)
+
+    private fun clear(ms: Long, used: Double, doubt: Double): Boolean {
+        if (ms < ENOUGH_MS || !plugged && used <= 0) return false
+        return abs(used) >= TIMES * doubt || doubt / (ms / 3_600_000.0) <= full * PER_HOUR
+    }
+
+    private companion object {
+        const val ENOUGH_MS = 60_000L
+        const val TIMES = 4
+        const val PER_HOUR = 0.003
+    }
 }
 
 internal class AppPart(val app: String, val ms: Long, val used: Double)
@@ -80,6 +108,9 @@ internal object BatteryMath {
     /** Below this many percent a charge says little about the whole battery. */
     const val MEASURE_POINTS = 25
 
+    /** Does this phone say how much charge there is? One that's never above zero counts from who knows where. */
+    fun tells(samples: List<Sample>): Boolean = samples.any { it.charge > 0 } && samples.any { it.charge != samples[0].charge }
+
     /**
      * Phones don't agree on units: µAh and µA are what Android asks for, some report mAh or mA. Phones that
      * don't tell at all get by on the level in %, which is coarser but works. [design]: µAh when new.
@@ -87,13 +118,13 @@ internal object BatteryMath {
     fun normalize(samples: List<Sample>, design: Int): List<Sample> {
         val top = samples.maxOfOrNull { it.charge } ?: return samples
         val factor = if (top in 1..99_999) 1000 else 1
-        val tells = samples.mapTo(HashSet()) { it.charge }.size > 1 && top > 0
+        val tells = tells(samples)
         val currentFactor = if (HeatLog.inMilliamps(samples.maxOf { abs(it.microamps) })) 1000 else 1
         if (tells && factor == 1 && currentFactor == 1) return samples
         return samples.map {
             Sample(
                 it.time, it.elapsed, it.awake, it.boot, if (tells) it.charge * factor else (design / 100.0 * it.level).toInt(),
-                it.level, it.tenths, it.millivolts, it.microamps * currentFactor, it.plugged, it.screenOn,
+                it.level, it.tenths, it.millivolts, it.microamps * currentFactor, it.plugged, it.screenOn, it.mean * currentFactor,
             )
         }
     }
@@ -107,6 +138,16 @@ internal object BatteryMath {
         val learned = samples.filter { it.level >= 50 && it.charge > 0 }.map { it.charge * 100L / it.level }.sorted().let { it.getOrNull(it.size / 2) ?: 0L }
         val believable = design <= 0 || learned in (design * 0.5).toLong()..(design * 1.15).toLong()
         return if (learned > 0 && believable) learned.toInt() else max(0, design)
+    }
+
+    /** The smallest step this phone's counter was seen to take, µAh. One percent if it hasn't moved at all. */
+    fun step(samples: List<Sample>, full: Int): Int {
+        var smallest = Int.MAX_VALUE
+        for (i in 1 until samples.size) {
+            val moved = abs(samples[i].charge - samples[i - 1].charge)
+            if (moved in 1 until smallest) smallest = moved
+        }
+        return if (smallest < Int.MAX_VALUE) smallest else full / 100
     }
 
     // ---------------------------------------------------------------- charging
@@ -143,7 +184,7 @@ internal object BatteryMath {
         val top = run.maxOf { it.level }
         if (top - first.level < 2 && gained <= 0 || run.size < 2) return@mapNotNull null
         // Many a phone stays on the cable for hours after it's full: that's not charging any more.
-        val done = run.indexOfFirst { it.charge >= fullest.charge - fullest.charge / 500 }
+        val done = run.indexOfFirst { it.charge >= fullest.charge - abs(fullest.charge) / 500 } // some counters go below zero
         val on = run.subList(0, done + 1).filter { it.plugged }
         Charge(
             from = first.time,
@@ -229,6 +270,72 @@ internal object BatteryMath {
         return start..min(end + 1, samples.lastIndex)
     }
 
+    /** Longer than this between two samples, and nobody was there to measure the current. */
+    private const val GAP_MS = 90_000L
+
+    /** Below that the counter is too coarse to doubt the current, µAh. */
+    private const val BELIEVE_FROM = 50_000
+
+    private class Spent(/** µAh from each sample to the next one. */ val by: DoubleArray, /** Is it known by the current, screen on? */ val measured: BooleanArray)
+
+    /**
+     * What was used from each sample to the next, off the cable; what came in, on it.
+     *
+     * The charge counter is good at sums, but it moves in steps and comes late: after a short look at the phone
+     * it often only moves when the screen is off again. So with the screen on it's the current that counts,
+     * read every few seconds, and the time with the screen off gets what's left of the sum.
+     */
+    private fun spent(samples: List<Sample>): Spent {
+        val n = max(0, samples.size - 1)
+        val by = DoubleArray(n) { (samples[it].charge - samples[it + 1].charge).toDouble() }
+        val measured = BooleanArray(n)
+        var from = 0
+        while (from < n) {
+            if (samples[from].plugged) {
+                from++
+                continue
+            }
+            var to = from // one stretch without the cable: from sample [from] to sample [to]
+            while (to < n && !samples[to].plugged) to++
+            share(samples, from until to, by, measured)
+            from = to
+        }
+        return Spent(by, measured)
+    }
+
+    private fun share(samples: List<Sample>, stretch: IntRange, by: DoubleArray, measured: BooleanArray) {
+        val total = stretch.sumOf { by[it] }
+        val current = HashMap<Int, Double>()
+        var ms = 0L
+        var lit = 0.0
+        val short = stretch.filter { samples[it].screenOn && samples[it].until(samples[it + 1]) <= GAP_MS }
+        for (i in short) {
+            val b = samples[i + 1]
+            // Older records only have the current at that moment, and just after the screen went off that's no help.
+            val amps = if (b.mean > 0) b.mean else if (b.screenOn && !b.plugged) abs(b.microamps) else 0
+            if (amps == 0) continue
+            val time = samples[i].until(b)
+            current[i] = amps * (time / 3_600_000.0)
+            ms += time
+            lit += current.getValue(i)
+        }
+        if (ms == 0L) return
+        // Too short a look for a reading: like the others.
+        for (i in short) if (i !in current) current[i] = lit / ms * samples[i].until(samples[i + 1])
+        val on = current.values.sum()
+        // Not every phone's current can be believed.
+        if (total >= BELIEVE_FROM && on > total * 1.5) return
+        val rest = stretch.filter { it !in current }
+        val left = max(0.0, total - on)
+        val counted = rest.sumOf { max(0.0, by[it]) }
+        val time = rest.sumOf { samples[it].until(samples[it + 1]) }
+        for (i in rest) by[i] = if (counted > 0) left * max(0.0, by[i]) / counted else if (time > 0) left * samples[i].until(samples[i + 1]) / time else 0.0
+        for ((i, used) in current) {
+            by[i] = used
+            measured[i] = true
+        }
+    }
+
     /**
      * Where the battery went. Between two samples it's shared out by time: over the apps that were on
      * the screen meanwhile ([marks], oldest first), and if the launcher wasn't there to see the screen
@@ -239,6 +346,8 @@ internal object BatteryMath {
         val off = Part()
         val appMs = HashMap<String, Long>()
         val appUsed = HashMap<String, Double>()
+        val spent = spent(samples)
+        var measured = 0L
         var m = 0
         for (i in 1 until samples.size) {
             val a = samples[i - 1]
@@ -246,7 +355,8 @@ internal object BatteryMath {
             if (a.plugged) continue
             val ms = a.until(b)
             if (ms <= 0) continue
-            val used = max(0, a.charge - b.charge).toDouble()
+            val used = max(0.0, spent.by[i - 1])
+            if (spent.measured[i - 1]) measured += ms
             // Pieces of this interval: until when, screen, app.
             while (m < marks.size && marks[m].time <= a.time) m++
             var screen = a.screenOn
@@ -286,6 +396,7 @@ internal object BatteryMath {
                 }
             }
         }
+        on.measured = measured > on.ms / 2
         val apps = appUsed.map { (app, used) -> AppPart(app, appMs[app] ?: 0, used) }.sortedByDescending { it.used }
         return Drain(samples.firstOrNull()?.time ?: 0, samples.lastOrNull()?.time ?: 0, on, off, apps)
     }
@@ -294,15 +405,19 @@ internal object BatteryMath {
     fun flow(samples: List<Sample>): Pair<Part, Part> {
         val on = Part()
         val off = Part()
+        val spent = spent(samples)
+        var measured = 0L
         for (i in 1 until samples.size) {
             val a = samples[i - 1]
             val b = samples[i]
             val part = if (a.screenOn) on else off
             val ms = a.until(b)
             part.ms += ms
-            part.used += a.charge - b.charge
+            part.used += spent.by[i - 1]
+            if (spent.measured[i - 1]) measured += ms
             if (!a.screenOn && a.boot == b.boot) part.asleep += (ms - (b.awake - a.awake)).coerceIn(0, ms)
         }
+        on.measured = measured > on.ms / 2
         return on to off
     }
 

@@ -512,4 +512,10 @@
     <string name="wake_bluetooth_do">Der Bluetooth-Chip hat das Handy beschäftigt. Das kann an einer Uhr, an Kopfhörern oder an einem Gerät in der Nähe liegen. Schalte Bluetooth für ein, zwei Stunden aus und schau, ob das Handy besser schläft.</string>
     <string name="wake_wifi">WLAN</string>
     <string name="wake_wifi_do">Etwas im Netz hat ständig mit dem Handy geredet: eine App mit dauerhafter Verbindung oder ein geschwätziges Gerät zu Hause. Schalte WLAN für ein, zwei Stunden aus und schau, ob das Handy besser schläft.</string>
+    <string name="bat_early">noch zu früh</string>
+    <string name="bat_early_why">Der Akku zählt in kleinen Schritten, deshalb braucht ein brauchbarer Durchschnitt etwas Zeit.</string>
+    <string name="bat_left_early">Wie lange er hält: noch zu früh. Dafür braucht es eine halbe Stunde mit eingeschaltetem Bildschirm und ohne Kabel.</string>
+    <string name="bat_record_save">Als CSV speichern</string>
+    <string name="bat_record_saved">Akku-Aufzeichnung gespeichert</string>
+    <string name="bat_record_broken">In der Akku-Aufzeichnung stimmt etwas nicht, deshalb gibt es nichts zu zeigen. Speichere sie als Datei, wenn du das melden möchtest, und lösche sie dann. Danach geht die Aufzeichnung von vorn los.</string>
 </resources>

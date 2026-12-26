@@ -513,4 +513,10 @@
     <string name="wake_bluetooth_do">The Bluetooth chip kept the phone busy. A watch, headphones or some device nearby can do that. Switch Bluetooth off for an hour or two and see if the phone sleeps better.</string>
     <string name="wake_wifi">Wi-Fi</string>
     <string name="wake_wifi_do">Something in the network kept talking to the phone: an app with a constant connection, or a chatty device at home. Switch Wi-Fi off for an hour or two and see if the phone sleeps better.</string>
+    <string name="bat_early">too early to tell</string>
+    <string name="bat_early_why">The battery counts in small steps, so a fair average takes a little while.</string>
+    <string name="bat_left_early">How long it lasts: too early to tell. That takes half an hour with the screen on and without the cable.</string>
+    <string name="bat_record_save">Save as CSV</string>
+    <string name="bat_record_saved">Battery record saved</string>
+    <string name="bat_record_broken">Something in the battery record doesn\'t add up, so there\'s nothing to show. Save it as a file if you\'d like to report that, then delete it. Recording goes on from there.</string>
 </resources>

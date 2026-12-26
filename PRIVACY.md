@@ -13,8 +13,8 @@ What stays on your phone, inside the launcher's own storage:
   and whether the screen was on. Details go after 40 days, one line per charge stays until you delete
   the record (at the bottom of the battery screen)
 
-Export writes your setup to a file you choose, and "Save to Pictures" puts wallpapers into your
-Pictures folder. Nothing else leaves the launcher. Uninstalling it removes everything above.
+Export writes your setup to a file you choose, "Save as CSV" does the same with the battery record, and
+"Save to Pictures" puts wallpapers into your Pictures folder. Nothing else leaves the launcher. Uninstalling it removes everything above.
 
 "What's running" can use a helper, but only if you start it yourself (from a computer with adb, or
 through Shizuku). It runs with adb's rights, sees which apps and services are running and how much

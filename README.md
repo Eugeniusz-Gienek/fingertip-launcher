@@ -151,8 +151,8 @@ app in front. Good enough to see that it's the game and not the reader.
 Until the first measured charge the percentages go by the phone's own charge counter, which usually is
 closer to the truth than what the battery held when new.
 
-Details are kept for 40 days and the charges for good, all of it inside the launcher. You can stop
-recording and delete everything at the bottom of the screen.
+Details are kept for 40 days and the charges for good, all of it inside the launcher. At the bottom of the
+screen you can stop recording, save the record as a CSV file for a spreadsheet or your own scripts, or delete it.
 
 ### Deep sleep
 
@@ -178,6 +178,12 @@ The short version, always at hand: the current right now and how long it will la
 average since the cable came out (mA, % per hour, mAh altogether). Unfold it for screen on and screen
 off on their own. On the charger it's the same the other way round, with the time until full. The time
 in the header counts from when the cable went in or came out.
+
+With the screen on, the average comes from the current, read every 5 seconds. The total comes from the battery's
+own charge counter, and what's left of it is what went away with the screen off. (Going by the counter alone
+doesn't work: it's often late, so a short look at the phone ends up under "screen off".) That counter moves in
+small steps, so shortly after unplugging there's little to go by. Then it says "too early to tell" instead of a
+number that isn't one yet.
 
 Off by default. The bell at the top of the battery screen switches it on, or the menu of the live
 notification. There you also choose what's in the status bar (level, temperature or just an icon) and

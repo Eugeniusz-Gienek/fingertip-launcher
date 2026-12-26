@@ -1,6 +1,10 @@
 New: find out what keeps your phone awake
-- The battery screen shows how much it really slept with the screen off
-- With the helper it names the app that didn't let it, for how long, and what you can do about it
-- A quiet word after a really bad night, once a day at most and easy to switch off
+- How much it really slept with the screen off
+- With the helper: which app didn't let it, and what you can do about it
+- A quiet word after a really bad night, easy to switch off
 
-"Persistent connection" in the Home Assistant app is the kind of thing it finds
+Battery
+- The averages for screen on and off are right now, also with many short looks at the phone
+- "Too early to tell" instead of a made-up 0 mA
+- Save the record as CSV
+- No more crash on phones with an unusual charge counter

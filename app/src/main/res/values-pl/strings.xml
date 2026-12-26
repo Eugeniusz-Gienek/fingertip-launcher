@@ -512,4 +512,10 @@
     <string name="wake_bluetooth_do">Układ Bluetooth zajmował telefon. Może to robić zegarek, słuchawki albo jakieś urządzenie w pobliżu. Wyłącz Bluetooth na godzinę lub dwie i zobacz, czy telefon śpi lepiej.</string>
     <string name="wake_wifi">Wi-Fi</string>
     <string name="wake_wifi_do">Coś w sieci ciągle odzywało się do telefonu: aplikacja ze stałym połączeniem albo gadatliwe urządzenie w domu. Wyłącz Wi-Fi na godzinę lub dwie i zobacz, czy telefon śpi lepiej.</string>
+    <string name="bat_early">za wcześnie, by ocenić</string>
+    <string name="bat_early_why">Bateria liczy małymi krokami, więc na sensowną średnią trzeba chwilę poczekać.</string>
+    <string name="bat_left_early">Na ile wystarczy: za wcześnie, by ocenić. Potrzeba do tego pół godziny z włączonym ekranem i bez kabla.</string>
+    <string name="bat_record_save">Zapisz jako CSV</string>
+    <string name="bat_record_saved">Zapis baterii zapisany w pliku</string>
+    <string name="bat_record_broken">Coś w zapisie baterii się nie zgadza, więc nie ma czego pokazać. Zapisz go jako plik, jeśli chcesz to zgłosić, a potem usuń. Zapisywanie zacznie się od nowa.</string>
 </resources>

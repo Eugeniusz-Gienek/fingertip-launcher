@@ -512,4 +512,10 @@
     <string name="wake_bluetooth_do">Telefon zaměstnával čip Bluetooth. Může za to třeba hodinky, sluchátka nebo nějaké zařízení poblíž. Vypněte Bluetooth na hodinu či dvě a uvidíte, jestli telefon spí líp.</string>
     <string name="wake_wifi">Wi-Fi</string>
     <string name="wake_wifi_do">Něco v síti pořád mluvilo na telefon: aplikace s trvalým připojením nebo upovídané zařízení doma. Vypněte Wi-Fi na hodinu či dvě a uvidíte, jestli telefon spí líp.</string>
+    <string name="bat_early">zatím je příliš brzy</string>
+    <string name="bat_early_why">Baterie počítá po malých krocích, takže rozumný průměr chvíli trvá.</string>
+    <string name="bat_left_early">Na jak dlouho vystačí: zatím je příliš brzy. Je k tomu potřeba půl hodiny se zapnutou obrazovkou a bez kabelu.</string>
+    <string name="bat_record_save">Uložit jako CSV</string>
+    <string name="bat_record_saved">Záznam baterie uložen</string>
+    <string name="bat_record_broken">Něco v záznamu baterie nesedí, takže není co ukázat. Uložte ho jako soubor, pokud to chcete nahlásit, a pak ho smažte. Zaznamenávání začne znovu.</string>
 </resources>

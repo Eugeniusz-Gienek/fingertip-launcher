@@ -20,8 +20,13 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** The battery in a few lines: [now] on top, [average] below, and in the big version the [rest] too. */
-internal class BatteryLines(val now: String, val average: String, val rest: List<String>, /** Wall clock, ms; 0 if unknown. */ val since: Long) {
+/**
+ * The battery in a few lines: [now] on top, [average] below, and in the big version the [rest] too. If it's too
+ * early for some of them, [why] says what that's about.
+ */
+internal class BatteryLines(
+    val now: String, val average: String, val rest: List<String>, /** Wall clock, ms; 0 if unknown. */ val since: Long, val why: String? = null,
+) {
     /** Everything but the first line. */
     val below: String get() = (listOf(average) + rest).filter { it.isNotEmpty() }.joinToString("\n")
 }
@@ -52,17 +57,18 @@ internal class BatteryNotification(private val context: Context) {
         val all = s?.all
         val average = when {
             !recording -> context.getString(R.string.bat_note_need_record)
-            // Just plugged in or pulled out: there's no average yet.
-            all == null || all.ms < ENOUGH_MS ->
-                listOfNotNull(heat.level.takeIf { it >= 0 }?.let { formats.percent(it.toFloat(), 0) }, heat.celsius?.let(formats::celsius)).joinToString(DOT)
+            all == null || !s.clear.all -> context.getString(R.string.bat_note_average, early)
             else -> context.getString(R.string.bat_note_average, flow(s, all)) + if (s.tells) " (" + sign(all.used) + milliamps(all.used) + "h)" else ""
         }
-        val rest = if (s == null || !recording) emptyList() else listOfNotNull(
-            if (s.on.ms >= ENOUGH_MS) context.getString(R.string.bat_note_on, flow(s, s.on)) else null,
-            if (s.off.ms >= ENOUGH_MS) context.getString(R.string.bat_note_off, flow(s, s.off)) else null,
-        )
-        return BatteryLines(now, average, rest, s?.since ?: 0)
+        // A line that's missing makes you wonder, so one without a number says that it's too early.
+        val on = if (s?.clear?.on == true) flow(s, s.on) else null
+        val off = if (s?.clear?.off == true) flow(s, s.off) else null
+        val rest = if (recording) listOf(context.getString(R.string.bat_note_on, on ?: early), context.getString(R.string.bat_note_off, off ?: early)) else emptyList()
+        val why = if (recording && (on == null || off == null || s?.clear?.all != true)) context.getString(R.string.bat_early_why) else null
+        return BatteryLines(now, average, rest, s?.since ?: 0, why)
     }
+
+    private val early get() = context.getString(R.string.bat_early)
 
     /** "−81 mA · −1.7%/h" */
     private fun flow(s: Session, p: Part): String = listOfNotNull(
@@ -94,7 +100,7 @@ internal class BatteryNotification(private val context: Context) {
             .setSmallIcon(status(heat))
             .setContentTitle(lines.now)
             .setContentText(lines.average)
-            .setStyle(Notification.BigTextStyle().bigText(lines.below))
+            .setStyle(Notification.BigTextStyle().bigText(listOfNotNull(lines.below, lines.why).joinToString("\n")))
             // How long that has been going on counts up in the header, without anyone having to redraw it.
             .setWhen(lines.since)
             .setShowWhen(lines.since > 0)
@@ -122,7 +128,6 @@ internal class BatteryNotification(private val context: Context) {
         const val CHANNEL = "battery"
         private const val DOT = " · "
         private const val MINUS = "−"
-        private const val ENOUGH_MS = 60_000L
 
         /** Quiet, but visible in the status bar. */
         fun createChannel(context: Context) {

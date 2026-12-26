@@ -512,4 +512,10 @@
     <string name="wake_bluetooth_do">El chip Bluetooth tuvo ocupado el teléfono. Puede deberse a un reloj, unos auriculares o algún dispositivo cercano. Desactiva el Bluetooth una o dos horas y mira si el teléfono duerme mejor.</string>
     <string name="wake_wifi">Wi-Fi</string>
     <string name="wake_wifi_do">Algo en la red no paraba de hablarle al teléfono: una app con conexión permanente o un aparato charlatán en casa. Desactiva el wifi una o dos horas y mira si el teléfono duerme mejor.</string>
+    <string name="bat_early">demasiado pronto para saberlo</string>
+    <string name="bat_early_why">La batería cuenta a pequeños pasos, así que una media fiable tarda un poco.</string>
+    <string name="bat_left_early">Cuánto durará: demasiado pronto para saberlo. Hace falta media hora con la pantalla encendida y sin cable.</string>
+    <string name="bat_record_save">Guardar como CSV</string>
+    <string name="bat_record_saved">Registro de la batería guardado</string>
+    <string name="bat_record_broken">Algo no cuadra en el registro de la batería, así que no hay nada que mostrar. Guárdalo como archivo si quieres informar de ello y luego bórralo. El registro empezará de nuevo.</string>
 </resources>

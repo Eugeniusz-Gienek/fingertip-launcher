@@ -25,7 +25,12 @@ internal class BatteryReport(
     val days: List<Day>,
     /** When the record begins, 0 if it's empty. */
     val since: Long,
+    /** The steps the counter moves in, µAh. */
+    val step: Int,
 ) {
+    /** For the [drain]. */
+    val clear: Clear? = drain?.let { Clear(it.on, it.off, step, full, plugged = false) }
+
     fun percent(used: Double): Double = if (full > 0) used * 100 / full else 0.0
 
     val measured: List<Charge> get() = charges.filter { it.capacity > 0 }
@@ -44,7 +49,7 @@ internal class BatteryReport(
          * [marks]: what was on the screen between two moments.
          */
         fun make(raw: List<Sample>, kept: List<Charge>, designMah: Int, zone: ZoneId, marks: (Long, Long) -> List<UsageMark>): BatteryReport {
-            val tells = raw.isNotEmpty() && raw.mapTo(HashSet()) { it.charge }.size > 1
+            val tells = BatteryMath.tells(raw)
             val samples = BatteryMath.normalize(raw, if (designMah > 0) designMah * 1000 else SOME_BATTERY)
             // The same charge may be in both; the fresh one also knows its graph.
             val fresh = BatteryMath.news(kept, BatteryMath.charges(samples))
@@ -81,6 +86,7 @@ internal class BatteryReport(
                     before = { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() },
                 ),
                 since = listOfNotNull(charges.firstOrNull()?.from, samples.firstOrNull()?.time).minOrNull() ?: 0,
+                step = BatteryMath.step(samples, full),
             )
         }
 

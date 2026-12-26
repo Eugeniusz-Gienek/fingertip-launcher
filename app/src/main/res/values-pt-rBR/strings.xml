@@ -512,4 +512,10 @@
     <string name="wake_bluetooth_do">O chip Bluetooth manteve o celular ocupado. Um relógio, um fone ou algum aparelho por perto pode causar isso. Desligue o Bluetooth por uma ou duas horas e veja se o celular dorme melhor.</string>
     <string name="wake_wifi">Wi-Fi</string>
     <string name="wake_wifi_do">Algo na rede não parava de falar com o celular: um app com conexão permanente ou um aparelho tagarela em casa. Desligue o Wi-Fi por uma ou duas horas e veja se o celular dorme melhor.</string>
+    <string name="bat_early">ainda é cedo para dizer</string>
+    <string name="bat_early_why">A bateria conta em pequenos passos, então uma média confiável leva um tempinho.</string>
+    <string name="bat_left_early">Quanto vai durar: ainda é cedo para dizer. Para isso é preciso meia hora com a tela ligada e sem o cabo.</string>
+    <string name="bat_record_save">Salvar como CSV</string>
+    <string name="bat_record_saved">Registro da bateria salvo</string>
+    <string name="bat_record_broken">Algo no registro da bateria não bate, então não há o que mostrar. Salve-o como arquivo se quiser relatar isso e depois apague-o. O registro recomeça do zero.</string>
 </resources>

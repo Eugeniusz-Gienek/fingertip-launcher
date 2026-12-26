@@ -574,6 +574,7 @@ if want("battery"):
     picture("30-battery-new")
     tap("Start recording")
     ok("it says what comes next", bool(shows("and its health shows up here")))
+    ok("and that it's too early for the time left", bool(shows("How long it lasts: too early to tell")))
     picture("31-battery-empty")
     home()
     for level in (79, 78):
@@ -665,6 +666,37 @@ if want("battery"):
     sh(f"cmd locale set-app-locales {PKG} --user 0 --locales en")
     time.sleep(3)
 
+    print("== the record as a file")
+    open_battery()
+    for _ in range(9):
+        if any(t == "Save as CSV" for t, _, _ in screen()):
+            break
+        swipe_up()
+    picture("37-save")
+    tap("Save as CSV")
+    time.sleep(2)
+    ok("Android asks where to", tap("Save", seconds=20))
+    ok("it's saved", bool(wait_for("the file", lambda: sh("ls /sdcard/Download/fingertip-battery*.csv 2>/dev/null | head -1").endswith(".csv"), 15)))
+    table = sh("cat /sdcard/Download/fingertip-battery*.csv", timeout=120).splitlines()
+    print("  " + " / ".join(table[:2] + table[-1:]) + f" ({len(table)} lines)")
+    ok("with everything in it", len(table) > 5000 and all(line.count(",") == 12 for line in table))
+    sh("rm -f /sdcard/Download/fingertip-battery*.csv")
+    # More words, more lines of buttons.
+    sh(f"cmd locale set-app-locales {PKG} --user 0 --locales pl")
+    time.sleep(2)
+    home()
+    sh("input swipe 540 1750 540 1750 900")
+    time.sleep(1)
+    tap("Bateria")
+    time.sleep(3)
+    for _ in range(9):
+        swipe_up()
+    ok("three buttons fit in Polish too", all(w in texts_of(screen()) for w in ("Zapisz jako CSV", "Usuń")))
+    picture("38-record-pl")
+    sh(f"cmd locale set-app-locales {PKG} --user 0 --locales en")
+    time.sleep(3)
+    home()
+
     print("== the battery as a notification")
 
     def close_shade():
@@ -729,6 +761,10 @@ if want("battery"):
     ok("with the screen off it rests", cpu_of(PKG)[PKG] - a < 3, f"{cpu_of(PKG)[PKG] - a} ticks in 20 s")
     sh("input keyevent WAKEUP; wm dismiss-keyguard")
     time.sleep(2)
+
+    flush()
+    means = [m for m, lit in recorded("mean, screen")[-12:]]
+    ok("the average current with the screen on is written down", any(m > 0 for m in means), str(means))
 
     print("== next to the live one, and in it")
     home()
@@ -798,6 +834,14 @@ if want("battery"):
     ok("it's back after the launcher's process ended", bool(wait_for("it", lambda: posted(2), 25)))
     sh("dumpsys battery set ac 1; dumpsys battery set status 2")
     ok("on the cable it says +", bool(wait_for("+", lambda: notice(2)[0].startswith("Now: +"), 20)), notice(2)[0])
+    ok("no average yet, and it says so", notice(2)[1] == "Average: too early to tell" and "counts in small steps" in notice(2)[2], notice(2)[2])
+    browse("still")
+    time.sleep(6)
+    sh("cmd statusbar expand-notifications")
+    time.sleep(2)
+    unfold("Now:")
+    picture("51-too-early")
+    close_shade()
     sh("dumpsys battery unplug; dumpsys battery set status 3")
     sh(f"su 0 am start -n {PKG}/.MainActivity -a {PKG}.BATTERY")
     ok("tapping it opens the battery screen", bool(shows("Last charge")))
@@ -812,11 +856,14 @@ if want("sleep"):
     print("== who keeps the phone awake")
 
     def battery_page():
-        home()
-        sh("input swipe 540 1750 540 1750 900")
-        time.sleep(1)
-        tap("Battery")
-        time.sleep(3)
+        for _ in range(3):
+            home()
+            sh("input swipe 540 1750 540 1750 900")
+            time.sleep(1.5)
+            # Right after a new start the menu may be redrawn under the finger.
+            if tap("Battery", seconds=5) and "Launcher settings" not in texts_of(screen()):
+                break
+        time.sleep(2)
 
     def find_on_page(text):
         for _ in range(7):
@@ -832,6 +879,11 @@ if want("sleep"):
     if any(t == "Start recording" for t, _, _ in screen()):
         tap("Start recording")
         time.sleep(2)
+    use_record(re.search(r"Charge counter: (\d+)", sh("dumpsys battery")).group(1), "--fresh")
+    battery_page()
+    ok("no rate for a minute with the screen off, and it says so", find_on_page("too early to tell") and find_on_page("counts in small steps"))
+    print("  " + " | ".join(texts_of(screen())))
+    picture("69-too-early")
     # A night in which something kept the phone from sleeping, in place of the record.
     use_record("--awake")
     home()

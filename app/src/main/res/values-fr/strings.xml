@@ -512,4 +512,10 @@
     <string name="wake_bluetooth_do">La puce Bluetooth a occupé le téléphone. Une montre, un casque ou un appareil à proximité peut en être la cause. Désactivez le Bluetooth une heure ou deux et voyez si le téléphone dort mieux.</string>
     <string name="wake_wifi">Wi-Fi</string>
     <string name="wake_wifi_do">Quelque chose sur le réseau parlait sans cesse au téléphone : une appli avec une connexion permanente ou un appareil bavard à la maison. Désactivez le Wi-Fi une heure ou deux et voyez si le téléphone dort mieux.</string>
+    <string name="bat_early">trop tôt pour le dire</string>
+    <string name="bat_early_why">La batterie compte par petits paliers, il faut donc un peu de temps pour une moyenne fiable.</string>
+    <string name="bat_left_early">Autonomie : trop tôt pour le dire. Il faut une demi-heure écran allumé et sans câble.</string>
+    <string name="bat_record_save">Enregistrer en CSV</string>
+    <string name="bat_record_saved">Suivi de la batterie enregistré</string>
+    <string name="bat_record_broken">Quelque chose ne colle pas dans le suivi de la batterie, il n\'y a donc rien à afficher. Enregistrez-le dans un fichier si vous voulez le signaler, puis supprimez-le. Le suivi reprendra de zéro.</string>
 </resources>
