@@ -67,6 +67,9 @@ internal object HelperClient {
     fun label(packageName: String): String? =
         ask(Protocol.LABEL, { it.writeString(packageName) }) { it.readString() }?.takeIf { it.isNotBlank() && it != packageName }
 
+    /** Who kept the phone awake; null without a helper. Takes a second or two. */
+    fun wakefulness(): Wakefulness? = ask(Protocol.AWAKE, {}) { Wakefulness.read(it) }
+
     /** Everything that's installed; null without a helper. */
     fun apps(): List<InstalledApp>? = ask(Protocol.APPS, {}) { p -> List(p.readInt()) { InstalledApp.read(p) } }
 

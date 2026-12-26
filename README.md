@@ -154,6 +154,24 @@ closer to the truth than what the battery held when new.
 Details are kept for 40 days and the charges for good, all of it inside the launcher. You can stop
 recording and delete everything at the bottom of the screen.
 
+### Deep sleep
+
+With the screen off a phone should be fast asleep most of the time. If yours isn't, some app doesn't let it,
+and you pay for that in battery without ever seeing it. The battery screen says how much of the time it really
+slept since the last charge.
+
+With the helper running it also says who kept it awake, for how long, and what the reason probably is: a
+background job without an end, sound, location, sync, or the Bluetooth or Wi-Fi chip being kept busy. Tap one
+for what you can do about it. The Home Assistant app gets a word of its own because its "Persistent
+connection" keeps the phone awake around the clock, and that's not easy to find out.
+
+After a really bad stretch (4 hours or more with the screen off and less than a fifth of it asleep) there's one
+quiet notification. Once a day at most, once a week if it's the same app again, and never because of music.
+"Stop telling me" is right on it, and the battery screen switches it on again. It needs the battery record.
+
+The names come from Android's own statistics (`dumpsys batterystats` and `dumpsys power`), the reasons from
+what the app calls its wake lock. So the "who" is solid and the "why" an educated guess.
+
 ### Battery notification
 
 The short version, always at hand: the current right now and how long it will last, and below that the
@@ -208,8 +226,9 @@ in every language, and it's people's experience, not a guarantee.
   Android 14+ shows an app the current wallpaper only with both (the docs mention only the
   first one, the phone checks both). Both are off until you allow them, photo access is handed
   back right after the copy and the launcher reminds you to switch All files access off again
-- `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`: only for the live
-  notification. Android asks you when you switch it on, and nothing runs while it's off
+- `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`: for the live and the battery
+  notification, and for the two rare ones (the helper isn't running, the phone hardly sleeps). Android asks
+  you when you switch one on
 - `PACKAGE_USAGE_STATS`: only for "What used it" on the battery screen, to know which app was on the
   screen when. Off until you allow it in Android's settings
 - `moe.shizuku.manager.permission.API_V23`: to talk to Shizuku, if you use it for "What's running". It

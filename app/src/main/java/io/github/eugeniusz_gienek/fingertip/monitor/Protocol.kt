@@ -5,7 +5,7 @@ import android.os.Parcel
 /** What the launcher and the helper say to each other (over a plain Binder). */
 internal object Protocol {
     /** Raise this when anything below changes: a helper of another version gets replaced. */
-    const val VERSION = 5
+    const val VERSION = 6
     const val DESCRIPTOR = "io.github.eugeniusz_gienek.fingertip.monitor.Helper"
 
     const val SNAPSHOT = 1
@@ -30,6 +30,9 @@ internal object Protocol {
     const val APPS = 10
     const val LABELS = 11
     const val SET_ENABLED = 12
+
+    /** Who kept the phone awake, as a [Wakefulness]. */
+    const val AWAKE = 13
 
     /** Provider calls from the helper to the launcher. */
     const val AUTHORITY_SUFFIX = ".monitor"

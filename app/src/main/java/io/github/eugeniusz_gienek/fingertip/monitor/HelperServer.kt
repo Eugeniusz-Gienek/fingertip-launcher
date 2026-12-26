@@ -12,7 +12,7 @@ import io.github.eugeniusz_gienek.fingertip.manage.Rules
 
 /**
  * The helper's working part: keeps the record going and answers the launcher, and only the
- * launcher ([launcherUid]). It can read what's running, what's installed and how the battery is, force-stop
+ * launcher ([launcherUid]). It can read what's running, what's installed, how the battery is and who keeps the phone awake, force-stop
  * an app, disable or enable one, and give the launcher usage access when you ask for it there; nothing else.
  */
 internal class HelperServer(
@@ -46,7 +46,7 @@ internal class HelperServer(
     // ---------------------------------------------------------------- answering
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-        if (code !in Protocol.SNAPSHOT..Protocol.SET_ENABLED) return super.onTransact(code, data, reply, flags)
+        if (code !in Protocol.SNAPSHOT..Protocol.AWAKE) return super.onTransact(code, data, reply, flags)
         if (getCallingUid() != launcherUid) throw SecurityException("only for $launcherPackage")
         data.enforceInterface(Protocol.DESCRIPTOR)
         val out = reply ?: return true
@@ -97,6 +97,10 @@ internal class HelperServer(
             Protocol.SET_ENABLED -> setEnabled(data.readString() ?: "", data.readInt() != 0).let {
                 out.writeNoException()
                 out.writeString(it)
+            }
+            Protocol.AWAKE -> wakefulness().let {
+                out.writeNoException()
+                it.write(out)
             }
             Protocol.QUIT -> {
                 out.writeNoException()
@@ -195,6 +199,21 @@ internal class HelperServer(
 
     @Synchronized
     private fun label(packageName: String): String = identityOf(packageName, launcherUid / Recorder.PER_USER).label
+
+    // ---------------------------------------------------------------- who kept the phone awake
+
+    /** Both reports take Android a moment, so this is only asked for when somebody wants to know. */
+    private fun wakefulness(): Wakefulness {
+        val stats = sys.wakeStats()
+        val now = sys.wakeLocks()
+        return synchronized(this) {
+            WakeLocks.sum(stats, now) { held ->
+                val app = if (held.uid % Recorder.PER_USER >= Recorder.FIRST_APP) held.uid else Recorder.SYSTEM
+                val identity = identity(app, null)
+                Waker(app, identity.packageName, identity.label, held.name, 0, 0)
+            }
+        }
+    }
 
     // ---------------------------------------------------------------- what's installed
 

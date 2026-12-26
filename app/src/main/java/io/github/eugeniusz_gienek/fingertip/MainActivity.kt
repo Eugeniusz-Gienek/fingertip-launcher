@@ -931,6 +931,16 @@ class MainActivity : Activity() {
             },
             openAppInfo = { openAppInfo(it, Process.myUid()) },
             openNote = { showBatteryNote(null) },
+            sleepAlert = { store.sleepAlert && allowed(LiveChannel.SLEEP) },
+            switchSleepAlert = { on ->
+                if (!on) {
+                    store.sleepAlert = false
+                    battery?.reload()
+                } else if (permitted(LiveChannel.SLEEP)) {
+                    store.sleepAlert = true
+                    battery?.reload()
+                }
+            },
             openMonitor = {
                 // It may be right underneath already.
                 battery?.dismiss()
@@ -1102,6 +1112,10 @@ class MainActivity : Activity() {
                 store.helperReminder = true
                 HelperReminder.check(this)
                 showLauncherSettings()
+            }
+            LiveChannel.SLEEP -> {
+                store.sleepAlert = true
+                battery?.reload()
             }
             null -> Unit
         }

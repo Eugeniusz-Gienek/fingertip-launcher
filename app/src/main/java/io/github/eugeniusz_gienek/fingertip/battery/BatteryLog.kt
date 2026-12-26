@@ -313,6 +313,9 @@ internal object BatteryLog {
         waiting += now
         if (turned || waiting.size >= 10) save(app)
         if (before != null && before.plugged && !now.plugged) settle(app)
+        if (before != null && !before.screenOn && now.screenOn && !now.plugged) {
+            SleepWatch.check(app) { guard { open(app).samples(now.time - 2 * 86_400_000L) }.orEmpty() }
+        }
         recent?.let {
             it += now
             while (it.first().time < now.time - WEEK_MS) it.removeFirst()

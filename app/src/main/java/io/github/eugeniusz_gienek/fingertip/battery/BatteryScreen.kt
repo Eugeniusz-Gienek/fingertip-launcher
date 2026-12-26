@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
 import android.text.format.DateUtils
@@ -36,6 +37,8 @@ import io.github.eugeniusz_gienek.fingertip.monitor.HelperClient
 import io.github.eugeniusz_gienek.fingertip.monitor.Kit
 import io.github.eugeniusz_gienek.fingertip.monitor.LiveSettings
 import io.github.eugeniusz_gienek.fingertip.monitor.MonitorColors
+import io.github.eugeniusz_gienek.fingertip.monitor.Wakefulness
+import io.github.eugeniusz_gienek.fingertip.monitor.Waker
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -55,6 +58,9 @@ internal class BatteryScreen(
     private val openMonitor: () -> Unit,
     /** The settings of the battery notification. */
     private val openNote: () -> Unit,
+    /** Will there be a word if the phone hardly sleeps? And switching that. */
+    private val sleepAlert: () -> Boolean,
+    private val switchSleepAlert: (Boolean) -> Unit,
 ) {
     private val kit = Kit(activity, font)
     private val formats = Formats(activity)
@@ -68,6 +74,10 @@ internal class BatteryScreen(
     private var touching = false
     private var report: BatteryReport? = null
     private var androidHealth: Int? = null
+
+    /** Who kept the phone awake. Asking takes Android a moment, so it's only done once in a while. */
+    private var wakefulness: Wakefulness? = null
+    private var askedAt = 0L
 
     /** Names of apps that aren't in the launcher's list. */
     private var otherNames = emptyMap<String, String>()
@@ -111,10 +121,13 @@ internal class BatteryScreen(
             main.removeCallbacks(tick)
             screen = null
             report = null
+            wakefulness = null
+            askedAt = 0
         }
         screen = d
         visible = true
         ticks = 0
+        SleepWatch.done(activity)
         d.show()
         tick.run()
     }
@@ -232,6 +245,7 @@ internal class BatteryScreen(
         BatteryLog.read(activity) { samples, charges ->
             val r = BatteryReport.make(samples, charges, design, ZoneId.systemDefault()) { from, to -> Battery.usage(activity, from, to) }
             val health = HelperClient.batteryHealth()
+            askWhoIsAwake()
             val names = r.drain?.apps.orEmpty().take(MAX_APPS * 2).associate { it.app to nameElsewhere(it.app) }
             main.post {
                 if (!isShowing || touching) return@post
@@ -244,6 +258,21 @@ internal class BatteryScreen(
         }
     }
 
+    /** On a thread of its own: the rest of the page needn't wait for it. */
+    private fun askWhoIsAwake() {
+        val now = SystemClock.elapsedRealtime()
+        if (!HelperClient.connected || askedAt > 0 && now - askedAt < ASK_EVERY_MS) return
+        askedAt = now
+        Thread {
+            val found = HelperClient.wakefulness()
+            main.post {
+                if (!isShowing || touching || found == null) return@post
+                wakefulness = found
+                fill()
+            }
+        }.start()
+    }
+
     private fun fill() {
         body.removeAllViews()
         val r = report ?: return
@@ -254,6 +283,7 @@ internal class BatteryScreen(
         health(r)
         lastCharge(r)
         drain(r)
+        sleep(r)
         history(r)
         recorder(r)
     }
@@ -486,6 +516,84 @@ internal class BatteryScreen(
         }
     }
 
+    // ---------------------------------------------------------------- deep sleep
+
+    private fun sleep(r: BatteryReport) {
+        val off = r.drain?.off ?: Part()
+        val share = if (off.ms > 0) off.asleep.toFloat() / off.ms else 0f
+        val enough = off.ms >= SleepWatch.ENOUGH_MS
+        section(R.string.sleep_title, if (enough) formats.percent(share * 100, 0) else "")
+        note(
+            when {
+                !enough -> text(R.string.sleep_early)
+                share >= SleepWatch.GOOD -> text(R.string.sleep_good, formats.percent(share * 100, 0))
+                else -> text(R.string.sleep_poor, formats.percent(share * 100, 0))
+            },
+        )
+        val found = wakefulness
+        if (!HelperClient.connected) {
+            // Only worth a detour if there's something to find out.
+            if (enough && share < SleepWatch.GOOD) {
+                note(text(R.string.sleep_need), 10)
+                add(chips(kit.chip(text(R.string.mon_title), openMonitor)), 8)
+            }
+        } else if (found != null) {
+            wakers(found)
+        }
+        val on = sleepAlert()
+        add(chips(kit.chip(text(R.string.sleep_alert, text(if (on) R.string.state_on else R.string.state_off))) { switchSleepAlert(!on) }), 14)
+    }
+
+    private fun wakers(found: Wakefulness) {
+        // A minute here and there is how phones work.
+        val least = maxOf(60_000L, found.screenOff / 10)
+        val apps = found.apps.filter { it.longest >= least }.take(MOST_WAKERS)
+        val chips = listOf(
+            Triple(R.string.wake_bluetooth, found.bluetooth, R.string.wake_bluetooth_do),
+            Triple(R.string.wake_wifi, found.wifi, R.string.wake_wifi_do),
+        ).filter { it.second >= maxOf(10 * 60_000L, found.screenOff * 2 / 5) }
+        if (apps.isEmpty() && chips.isEmpty()) return
+        note(text(R.string.sleep_who), 12)
+        val most = maxOf(apps.maxOfOrNull { it.longest } ?: 0, chips.maxOfOrNull { it.second } ?: 0).toFloat()
+        for (w in apps) {
+            val cause = Cause.of(w)
+            val sub = listOfNotNull(text(cause.short), if (w.now >= least) text(R.string.sleep_still) else null).joinToString(" · ")
+            add(kit.row(nameOf(w), sub, formats.duration(w.longest), w.longest / most, MonitorColors.APPS[1]) { about(w, cause) })
+        }
+        for ((name, ms, advice) in chips) {
+            add(kit.row(text(name), "", formats.duration(ms), ms / most, MonitorColors.APPS[1]) {
+                val page = if (name == R.string.wake_bluetooth) Settings.ACTION_BLUETOOTH_SETTINGS else Settings.ACTION_WIFI_SETTINGS
+                popup?.dismiss()
+                popup = AlertDialog.Builder(activity, dialogTheme).setTitle(name).setMessage(text(advice))
+                    .setNegativeButton(R.string.back, null)
+                    .setPositiveButton(R.string.open_settings) { _, _ -> leave(Intent(page), Intent(Settings.ACTION_SETTINGS)) }
+                    .show()
+            })
+        }
+    }
+
+    private fun nameOf(w: Waker): String {
+        val name = w.packageName ?: return text(R.string.mon_system)
+        return nameOf(name) ?: w.ownLabel.ifBlank { name }
+    }
+
+    /** How long, why, and what to do about it. */
+    private fun about(w: Waker, cause: Cause) {
+        val held = text(if (w.now >= w.total / 2) R.string.sleep_held_now else R.string.sleep_held, formats.duration(w.longest))
+        val app = w.packageName
+        // The settings of the app itself come first; stopping it from outside is the last resort.
+        val parts = listOfNotNull(held, text(cause.advice), if (app != null && cause != Cause.HOME_ASSISTANT) text(R.string.sleep_restrict) else null, "Wake lock: ${w.name}")
+        popup?.dismiss()
+        popup = AlertDialog.Builder(activity, dialogTheme).setTitle(nameOf(w)).setMessage(parts.joinToString("\n\n"))
+            .setNegativeButton(R.string.back, null)
+            .apply {
+                if (app == null) return@apply
+                setNeutralButton(R.string.app_info) { _, _ -> openAppInfo(app) }
+                activity.packageManager.getLaunchIntentForPackage(app)?.let { open -> setPositiveButton(R.string.sleep_open) { _, _ -> leave(open) } }
+            }
+            .show()
+    }
+
     // ---------------------------------------------------------------- day by day
 
     private fun history(r: BatteryReport) {
@@ -581,5 +689,7 @@ internal class BatteryScreen(
         const val REFRESH_MS = 2_000L
         const val RELOAD_EVERY = 30 // once a minute
         const val MAX_APPS = 12
+        const val MOST_WAKERS = 5
+        const val ASK_EVERY_MS = 5 * 60_000L
     }
 }

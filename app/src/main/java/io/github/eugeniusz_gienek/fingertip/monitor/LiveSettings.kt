@@ -2,11 +2,13 @@ package io.github.eugeniusz_gienek.fingertip.monitor
 
 import android.content.Context
 import io.github.eugeniusz_gienek.fingertip.battery.BatteryNotification
+import io.github.eugeniusz_gienek.fingertip.battery.SleepWatch
 import org.json.JSONObject
 
 /** The launcher's notifications, by the channel that Android knows them by. */
 internal enum class LiveChannel(val id: String) {
-    LIVE(LiveNotification.CHANNEL), BATTERY(BatteryNotification.CHANNEL), REMINDER(HelperReminder.CHANNEL)
+    LIVE(LiveNotification.CHANNEL), BATTERY(BatteryNotification.CHANNEL), REMINDER(HelperReminder.CHANNEL),
+    SLEEP(SleepWatch.CHANNEL)
 }
 
 /** What goes into the status bar while the live notification is on. */

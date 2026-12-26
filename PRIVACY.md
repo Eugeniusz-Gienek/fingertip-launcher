@@ -33,7 +33,8 @@ does show on the lock screen. It's off until you switch it on, and isn't passed 
 "What used it" on the battery screen asks Android which app was on the screen when (usage access, off
 until you allow it). The launcher reads that when you open the screen and doesn't write it down. The
 helper can give the launcher this access when you tap the button for it, and it can read Android's own
-figure for the battery's health.
+figure for the battery's health and its statistics about which apps kept the phone awake. The launcher
+shows those and doesn't write them down, except for the name of the last app it told you about.
 
 Fingertip Actions has an accessibility service because that's the only way Android lets an app lock
 the screen or open the power menu. It listens to no events and can't see what's on the screen, and

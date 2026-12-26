@@ -170,6 +170,13 @@ internal class SystemCalls {
             r.lineSequence().firstOrNull { it.trim().startsWith("temperature:") }?.substringAfter(':')?.trim()?.toIntOrNull()
         }?.let { it / 10f } ?: Float.NaN
 
+    /** Wake locks held right now. */
+    fun wakeLocks(): List<WakeLocks.Held> = report("power") { WakeLocks.now(it.lineSequence()) } ?: emptyList()
+
+    /** And since the last charge. */
+    fun wakeStats(): WakeLocks.Stats =
+        report("batterystats", "--charged") { WakeLocks.sinceCharge(it.lineSequence()) } ?: WakeLocks.Stats(0, 0, emptyList(), emptyList())
+
     /** In %, as BatteryManager.BATTERY_PROPERTY_STATE_OF_HEALTH; apps can't ask for it. 0 if the phone doesn't say. */
     fun batteryHealth(): Int = attempt("battery health") {
         val property = Class.forName("android.os.BatteryProperty")

@@ -35,7 +35,7 @@ args = argparse.ArgumentParser()
 args.add_argument("apk")
 args.add_argument("--shizuku")
 args.add_argument("--out", default="device-test")
-args.add_argument("--only", default="", help="just these parts: screen, cost, live, battery, manage, shizuku (separated by commas)")
+args.add_argument("--only", default="", help="just these parts: screen, cost, live, battery, sleep, manage, shizuku (separated by commas)")
 args.add_argument("--log-pictures", action="store_true", help="print the screenshots into the log (base64)")
 args = args.parse_args()
 os.makedirs(args.out, exist_ok=True)
@@ -783,6 +783,95 @@ if want("battery"):
     ok("its button switches it off", bool(wait_for("it to go", lambda: not posted(2), 10)))
     print(sh("logcat -d -s FingertipLive | tail -8")[-1500:])
     sh("dumpsys battery reset")
+    print(sh("logcat -d -s FingertipBattery FingertipHelper | grep -v beginning | tail -8")[-1500:])
+
+if want("sleep"):
+    print("== who keeps the phone awake")
+    DATA = f"/data/data/{PKG}/databases"
+    SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "make-battery-record.py")
+
+    def battery_page():
+        home()
+        sh("input swipe 540 1750 540 1750 900")
+        time.sleep(1)
+        tap("Battery")
+        time.sleep(3)
+
+    def find_on_page(text):
+        for _ in range(7):
+            if any(text in t for t, _, _ in screen()):
+                return True
+            sh("input swipe 540 1700 540 900 600")
+            time.sleep(1.5)
+        return False
+
+    sh("dumpsys battery unplug; dumpsys battery set status 3; dumpsys battery set level 60; dumpsys batterystats --reset")
+    sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    battery_page()
+    if any(t == "Start recording" for t, _, _ in screen()):
+        tap("Start recording")
+        time.sleep(2)
+    # A night in which something kept the phone from sleeping, in place of the record.
+    subprocess.run([sys.executable, SEED, f"{args.out}/battery.db", "--awake"], check=True)
+    sh(f"am force-stop {PKG}")
+    adb("push", f"{args.out}/battery.db", "/data/local/tmp/battery.db")
+    print(sh(f"su 0 sh -c 'rm -f {DATA}/battery.db*; cp /data/local/tmp/battery.db {DATA}/battery.db; "
+             f"chown $(stat -c %U:%G {DATA}) {DATA}/battery.db; restorecon {DATA}/battery.db; rm /data/local/tmp/battery.db'"))
+    home()
+    wait_for("the helper", helper_pid, 20) or print(sh(COMMAND, timeout=90))
+    time.sleep(5)
+    # And somebody who does it for real: a hum in Chrome with the screen off.
+    browse("hum")
+    time.sleep(8)
+    sh("input keyevent SLEEP")
+    time.sleep(110)
+    print("  " + sh("dumpsys power | grep _WAKE_LOCK").strip().replace("\n", "\n  "))
+    sh("input keyevent WAKEUP; wm dismiss-keyguard")
+    ok("after a bad night there's a word about it", bool(wait_for("it", lambda: posted(4), 30)))
+    print("  " + " | ".join(notice(4)[:3]))
+    ok("it says how bad", "slept only 0% of the time" in notice(4)[1], notice(4)[1])
+    # Its player moves in the notifications, and a screen that never rests can't be read.
+    sh(f"am force-stop {BURNER}")
+    time.sleep(2)
+    shade()
+    unfold("Your phone hardly sleeps")
+    picture("70-sleep-note")
+    ok("a tap opens the battery", tap("What to do") and bool(shows("Health")))
+    ok("and the word is gone", bool(wait_for("that", lambda: not posted(4), 5)))
+    ok("it has a part about sleep", find_on_page("What kept it awake"))
+    sh("input swipe 540 1500 540 1100 600")
+    time.sleep(2)
+    texts = texts_of(screen())
+    print("  " + " | ".join(texts))
+    picture("71-sleep")
+    ok("it names who did it, and why", BURNER_NAME in texts and any(t.startswith("Sound") for t in texts))
+    tap(BURNER_NAME)
+    ok("with something to do about it", bool(shows("played or recorded sound")) and any(t.lower() == "app info" for t, _, _ in screen()))
+    picture("72-sleep-why")
+    sh("input keyevent BACK")
+    time.sleep(1)
+    find_on_page("Tell me when it hardly sleeps")
+    tap("Tell me when it hardly sleeps: on")
+    ok("the word can be switched off", bool(shows("Tell me when it hardly sleeps: off")))
+    begin = time.time()
+    size = len(sh("dumpsys batterystats --charged"))
+    print(f"  Android's report: {size // 1024} KB in {time.time() - begin:.1f} s")
+    for language, title in (("pl", "Bateria"), ("de", "Akku")):
+        sh(f"cmd locale set-app-locales {PKG} --user 0 --locales {language}")
+        time.sleep(2)
+        home()
+        sh("input swipe 540 1750 540 1750 900")
+        time.sleep(1)
+        tap(title)
+        time.sleep(6)
+        find_on_page({"pl": "Co nie dawało", "de": "Was es wach"}[language])
+        sh("input swipe 540 1500 540 1100 600")
+        time.sleep(2)
+        picture(f"73-sleep-{language}")
+    sh(f"cmd locale set-app-locales {PKG} --user 0 --locales en")
+    sh("dumpsys battery reset")
+    time.sleep(3)
+    home()
     print(sh("logcat -d -s FingertipBattery FingertipHelper | grep -v beginning | tail -8")[-1500:])
 
 if want("manage"):

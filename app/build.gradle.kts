@@ -7,8 +7,8 @@ plugins {
 }
 
 // Bump both for every release (F-Droid and Android go by versionCode).
-val launcherVersionCode = 3
-val launcherVersionName = "1.2.0"
+val launcherVersionCode = 4
+val launcherVersionName = "1.3.0"
 
 android {
     namespace = "io.github.eugeniusz_gienek.fingertip"

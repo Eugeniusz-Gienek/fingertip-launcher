@@ -87,6 +87,11 @@
             android:name=".monitor.HelperReminder$NoMoreReminders"
             android:exported="false" />
 
+        <!-- "Stop telling me" when the phone hardly sleeps. -->
+        <receiver
+            android:name=".battery.SleepWatch$NoMore"
+            android:exported="false" />
+
         <!--
             "What's running": where the helper (a part of this APK running with adb's rights) hands
             itself over to the launcher. Only adb and the system hold this permission, no app can.

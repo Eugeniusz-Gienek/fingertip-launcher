@@ -54,6 +54,15 @@ class Store(context: Context) {
     /** Say so when it's missing after a restart of the phone. */
     var helperReminder by boolPref(KEY_HELPER_REMINDER, true)
 
+    /** Say so when the phone hardly sleeps; when that was last said, and about which app ("" if nobody knew). */
+    var sleepAlert by boolPref(KEY_SLEEP_ALERT, true)
+    var sleepToldAt: Long
+        get() = prefs.getLong(KEY_SLEEP_TOLD_AT, 0)
+        set(v) = prefs.edit().putLong(KEY_SLEEP_TOLD_AT, v).apply()
+    var sleepTold: String
+        get() = prefs.getString(KEY_SLEEP_TOLD, null) ?: ""
+        set(v) = prefs.edit().putString(KEY_SLEEP_TOLD, v).apply()
+
     /** The start of the phone (they're counted) in which that has been said. */
     var helperMissedIn: Int
         get() = prefs.getInt(KEY_HELPER_MISSED, -1)
@@ -295,6 +304,7 @@ class Store(context: Context) {
             .put("quickScroll", quickScroll)
             .put("live", live.toJson())
             .put("helperReminder", helperReminder)
+            .put("sleepAlert", sleepAlert)
             .put(
                 "look",
                 JSONObject()
@@ -375,6 +385,7 @@ class Store(context: Context) {
         quickScroll = json.optBoolean("quickScroll", quickScroll)
         json.optJSONObject("live")?.let(live::fromJson)
         helperReminder = json.optBoolean("helperReminder", helperReminder)
+        sleepAlert = json.optBoolean("sleepAlert", sleepAlert)
         json.optJSONObject("look")?.let { look ->
             fun size(name: String, now: Float, range: ClosedFloatingPointRange<Float>) =
                 look.optDouble(name, now.toDouble()).toFloat().coerceIn(range)
@@ -511,6 +522,9 @@ class Store(context: Context) {
         private const val KEY_HELPER_USED = "helper_used"
         private const val KEY_HELPER_REMINDER = "helper_reminder"
         private const val KEY_HELPER_MISSED = "helper_missed_in"
+        private const val KEY_SLEEP_ALERT = "sleep_alert"
+        private const val KEY_SLEEP_TOLD_AT = "sleep_told_at"
+        private const val KEY_SLEEP_TOLD = "sleep_told"
         private const val KEY_WP_HOME = "wallpaper_home"
         private const val KEY_WP_HOME_ID = "wallpaper_home_id"
         private const val KEY_WP_LOCK = "wallpaper_lock"
