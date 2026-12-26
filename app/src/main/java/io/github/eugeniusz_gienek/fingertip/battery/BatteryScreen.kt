@@ -350,6 +350,7 @@ internal class BatteryScreen(
             val words = note(summary)
             add(ColumnsView(activity, kit.font, MonitorColors.APPS[2]).apply {
                 set(columns, top, formats.measure(top, MeasureUnit.WATT, 0), "0", formats.percent(c.fromLevel.toFloat(), 0), formats.percent(c.toLevel.toFloat(), 0))
+                contentDescription = summary
                 onMoment = { i ->
                     touching = i != null
                     words.text = if (i == null) summary else {
@@ -469,6 +470,7 @@ internal class BatteryScreen(
         val top = (kotlin.math.ceil(values.max() / 20) * 20).coerceAtLeast(20f)
         add(ColumnsView(activity, kit.font, MonitorColors.APPS[0]).apply {
             set(values, top, formats.percent(top, 0), formats.percent(0f, 0), date(days.first().start), text(R.string.bat_today))
+            contentDescription = summary
             onMoment = { i ->
                 touching = i != null
                 words.text = if (i == null) summary else days[i].let {

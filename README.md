@@ -45,6 +45,7 @@ No ads, no account, no tracking. It doesn't even have the internet permission.
   formats, alignment
 - An About page with a CPU-Z style "This device" page, because why not
 - "What's running": sort of htop for the phone, see below
+- Battery: its health, what drains it, how it charges, day by day. See below
 - Export and import of your whole setup, icon pictures included
 - Long-press empty space for everything else. Every menu has Back at the top and the back
   gesture goes one step up
@@ -113,6 +114,38 @@ at all, and it's not shown on the lock screen.
 Percentages are of the whole phone, so 100% means all cores busy. RAM is what belongs to the app
 alone, without shared libraries and graphics memory.
 
+## Battery
+
+Long-press empty space → Battery (or tap the battery line in "What's running"; it's a launcher action
+too). On top there's the present: level, power, current, temperature and how long it lasts with the
+screen on and off, judging by your last week. Everything below needs a record, so tap "Start
+recording" first. From then on the launcher writes the battery level down when it changes, plus once a
+minute while the screen is on. It never wakes the phone for that.
+
+- **Health**: what the battery holds now against what it held when new. It's measured from your own
+  charges: how many mAh went in for how many percent. A charge of 25% or more in one go counts, longer
+  ones count more, and the number is the average of the last ten. If the capacity when new is wrong
+  (it comes from what the phone's maker told Android), tap it and type in the right one
+- **What Android says**: charge cycles (Android 14+) and, with the helper running, Android's own health
+  figure. Not every phone fills those in
+- **Last charge**: power over time, mAh, how warm it got, and the wear
+- **Since the last charge**: % per hour with the screen on and off, and how much of the time the phone
+  really slept
+- **What used it**: what the battery lost while each app was on the screen. That needs usage access,
+  which Android grants on a page of its own; the launcher takes you there, or gets it through the
+  helper with one tap
+- **Day by day**: the last 30 days
+
+The wear is a rule of thumb: lithium batteries last about twice as long for every 0.1 V you stay below
+full, down to roughly 70%. So the last few percents cost the most, and stopping at 80% is a lot
+cheaper than going to 100%. Good for comparing charges, not for predicting the day your battery dies.
+
+What an app "used" is everything the phone needed meanwhile, so a sync in the background lands on the
+app in front. Good enough to see that it's the game and not the reader.
+
+Details are kept for 40 days and the charges for good, all of it inside the launcher. You can stop
+recording and delete everything at the bottom of the screen.
+
 ## Permissions - just these
 
 - No internet
@@ -124,6 +157,8 @@ alone, without shared libraries and graphics memory.
   back right after the copy and the launcher reminds you to switch All files access off again
 - `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`: only for the live
   notification. Android asks you when you switch it on, and nothing runs while it's off
+- `PACKAGE_USAGE_STATS`: only for "What used it" on the battery screen, to know which app was on the
+  screen when. Off until you allow it in Android's settings
 - `moe.shizuku.manager.permission.API_V23`: to talk to Shizuku, if you use it for "What's running". It
   does nothing until you allow the launcher in Shizuku
 

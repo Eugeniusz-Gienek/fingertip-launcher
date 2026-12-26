@@ -9,6 +9,9 @@ What stays on your phone, inside the launcher's own storage:
 - your custom icon pictures
 - the wallpaper library: copies of the wallpapers you set through the launcher, added yourself, or
   rescued
+- the battery record, if you started it: level, charge, temperature, voltage and current with the time,
+  and whether the screen was on. Details go after 40 days, one line per charge stays until you delete
+  the record (at the bottom of the battery screen)
 
 Export writes your setup to a file you choose, and "Save to Pictures" puts wallpapers into your
 Pictures folder. Nothing else leaves the launcher. Uninstalling it removes everything above.
@@ -22,6 +25,11 @@ uninstalled.
 
 The live notification shows the same numbers. It's off until you switch it on, it isn't shown on the
 lock screen and it isn't passed on to watches and the like.
+
+"What used it" on the battery screen asks Android which app was on the screen when (usage access, off
+until you allow it). The launcher reads that when you open the screen and doesn't write it down. The
+helper can give the launcher this access when you tap the button for it, and it can read Android's own
+figure for the battery's health.
 
 Fingertip Actions has an accessibility service because that's the only way Android lets an app lock
 the screen or open the power menu. It listens to no events and can't see what's on the screen, and

@@ -14,6 +14,7 @@ import http.server
 import io
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -34,7 +35,7 @@ args = argparse.ArgumentParser()
 args.add_argument("apk")
 args.add_argument("--shizuku")
 args.add_argument("--out", default="device-test")
-args.add_argument("--only", default="", help="just these parts: screen, cost, live, shizuku (separated by commas)")
+args.add_argument("--only", default="", help="just these parts: screen, cost, live, battery, shizuku (separated by commas)")
 args.add_argument("--log-pictures", action="store_true", help="print the screenshots into the log (base64)")
 args = args.parse_args()
 os.makedirs(args.out, exist_ok=True)
@@ -210,6 +211,21 @@ def swipe_up():
     time.sleep(1.5)
 
 
+def cpu_of(*names):
+    """CPU ticks so far of each of these processes."""
+    out = {}
+    for n in names:
+        pid = sh(f"pidof {n}").split()
+        f = sh(f"cat /proc/{pid[0]}/stat").rsplit(")", 1)[-1].split() if pid else []
+        out[n] = int(f[11]) + int(f[12]) if f else 0
+    return out
+
+
+def front():
+    """What's on the screen, as Android puts it."""
+    return sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1").strip()
+
+
 # ---------------------------------------------------------------- the test
 
 print("== install and make it the home app")
@@ -356,16 +372,6 @@ if want("live"):
         return bool(sh(f"dumpsys notification | grep 'NotificationRecord(' | grep 'pkg={PKG} '"))
 
 
-    def cpu_of(*names):
-        """CPU ticks so far of each of these processes."""
-        out = {}
-        for n in names:
-            pid = sh(f"pidof {n}").split()
-            f = sh(f"cat /proc/{pid[0]}/stat").rsplit(")", 1)[-1].split() if pid else []
-            out[n] = int(f[11]) + int(f[12]) if f else 0
-        return out
-
-
     def cost(seconds=60):
         """What the whole thing takes, in % of one core: the launcher, its helper, and Android showing it."""
         who = (PKG, "fingertip_helper", "com.android.systemui", "system_server")
@@ -465,6 +471,146 @@ if want("live"):
     ok("and after an update", bool(wait_for("it", live_on, 15)))
     wait_for("a new helper", helper_pid, 40)
     print(sh("logcat -d -s FingertipLive")[-1500:])
+
+if want("battery"):
+    print("== the battery")
+    DATA = f"/data/data/{PKG}/databases"
+
+    def recorded(what="time, charge, level, plugged, screen"):
+        """What's in the launcher's battery record, read behind its back."""
+        copy = f"{args.out}/battery-check.db"
+        sh(f"su 0 sh -c 'cp {DATA}/battery.db* /data/local/tmp/ && chmod 666 /data/local/tmp/battery.db*'")
+        for end in ("", "-wal", "-shm"):
+            if os.path.exists(copy + end):
+                os.remove(copy + end)
+            adb("pull", f"/data/local/tmp/battery.db{end}", copy + end)
+        sh("rm -f /data/local/tmp/battery.db*")
+        with sqlite3.connect(copy) as db:
+            return db.execute(f"SELECT {what} FROM samples ORDER BY rowid").fetchall()
+
+    def open_battery():
+        home()
+        sh("input swipe 540 1750 540 1750 900")
+        time.sleep(1)
+        return tap("Battery")
+
+    def read_all(name, pages=6):
+        """Scrolls through the page, a picture each; returns all texts."""
+        out = []
+        for i in range(pages):
+            now = [t for t, _, _ in screen()]
+            if out and now == out[-1]:
+                break
+            out.append(now)
+            picture(f"{name}{i + 1}")
+            sh("input swipe 540 1900 540 600 900")
+            time.sleep(1.5)
+        return [t for page in out for t in page]
+
+    sh("dumpsys battery unplug; dumpsys battery set level 80")
+    ok("the menu opens it", open_battery())
+    ok("nothing is recorded before you say so", bool(shows("Keep a battery record")) and any(t == "80%" for t, _, _ in screen()))
+    picture("30-battery-new")
+    tap("Start recording")
+    ok("it says what comes next", bool(shows("and its health shows up here")))
+    picture("31-battery-empty")
+    home()
+    for level in (79, 78):
+        sh(f"dumpsys battery set level {level}")
+        time.sleep(2)
+    sh("dumpsys battery set ac 1")
+    time.sleep(2)
+    for level in range(79, 84):
+        sh(f"dumpsys battery set level {level}")
+        time.sleep(1.5)
+    sh("dumpsys battery unplug")
+    time.sleep(1)
+    sh("input keyevent SLEEP")
+    time.sleep(4)
+    sh("input keyevent WAKEUP; wm dismiss-keyguard")
+    time.sleep(3)
+    rows = recorded()
+    print("  " + " ".join(f"{level}{'+' if plugged else ''}{'' if lit else '*'}" for _, _, level, plugged, lit in rows))
+    levels = [r[2] for r in rows]
+    ok("every step is written down", all(n in levels for n in (80, 79, 78, 81, 82, 83)))
+    ok("the cable too", any(r[3] for r in rows) and not rows[-1][3])
+    ok("and the screen going off and on", any(not r[4] for r in rows) and rows[-1][4])
+
+    print("== what recording costs")
+    browse("still")
+    time.sleep(20)
+    n, a = len(recorded()), cpu_of(PKG)[PKG]
+    time.sleep(125)
+    used = (cpu_of(PKG)[PKG] - a) / 125
+    more = len(recorded()) - n
+    ok("a line a minute", 1 <= more <= 4, f"{more} in 2 minutes")
+    ok("it costs next to nothing", used < 0.5, f"{used:.2f}% of one core")
+    end_launcher()
+    home()
+    before = len(recorded())
+    sh("dumpsys battery set level 70")
+    time.sleep(2)
+    ok("it goes on after the launcher's process ended", len(recorded()) > before)
+    open_battery()
+    swipe_up()
+    swipe_up()
+    tap("Stop recording")
+    time.sleep(1)
+
+    print("== with a year on record")
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "make-battery-record.py"), f"{args.out}/battery.db"], check=True)
+    sh(f"am force-stop {PKG}")
+    adb("push", f"{args.out}/battery.db", "/data/local/tmp/battery.db")
+    print(sh(f"su 0 sh -c 'rm -f {DATA}/battery.db*; cp /data/local/tmp/battery.db {DATA}/battery.db; "
+             f"chown $(stat -c %U:%G {DATA}) {DATA}/battery.db; restorecon {DATA}/battery.db; rm /data/local/tmp/battery.db'"))
+    sh("dumpsys battery set level 54")
+    wait_for("the helper", helper_pid, 20) or print(sh(COMMAND, timeout=90))
+    time.sleep(3)
+    open_battery()
+    tap("When new", exact=False)
+    sh("input keyevent MOVE_END; for i in 1 2 3 4 5 6; do input keyevent DEL; done; input text 5000")
+    time.sleep(1)
+    picture("32-battery-design")
+    tap("Save")
+    time.sleep(2)
+    texts = read_all("33-battery")
+    print("  " + " | ".join(dict.fromkeys(texts)))
+    ok("health", any("of 5,000 mAh" in t for t in texts))
+    ok("the last charge", "Last charge" in texts and any("→ 86%" in t and "mAh" in t for t in texts))
+    ok("screen on and off", "Screen on" in texts and "Screen off" in texts)
+    ok("time left", any(t.startswith("About ") and "left with the screen on" in t for t in texts))
+    ok("the last 30 days", any(t.startswith("On average") for t in texts))
+    ok("without usage access it says how to get it", any(t.startswith("Open usage access") for t in texts))
+    open_battery()
+    for _ in range(3):
+        if any(t == "Open usage access" for t, _, _ in screen()):
+            break
+        swipe_up()
+    tap("Open usage access")
+    time.sleep(2)
+    ok("the button opens that page", "settings" in front().lower(), front())
+    picture("34-usage-access")
+    home()
+    ok("back home the battery is still there", bool(shows("Allow it through the helper")))
+    tap("Allow it through the helper")
+    time.sleep(3)
+    ok("the helper gives it", "allow" in sh(f"cmd appops get {PKG} GET_USAGE_STATS"), sh(f"cmd appops get {PKG} GET_USAGE_STATS"))
+    ok("and the apps have names", bool(shows("What the battery lost while")))
+    picture("35-battery-apps")
+    print("  " + " | ".join(t for t, _, _ in screen()))
+    for language, title in (("pl", "Bateria"), ("de", "Akku")):
+        sh(f"cmd locale set-app-locales {PKG} --user 0 --locales {language}")
+        time.sleep(2)
+        home()
+        sh("input swipe 540 1750 540 1750 900")
+        time.sleep(1)
+        tap(title)
+        time.sleep(3)
+        read_all(f"36-battery-{language}-", 3)
+    sh(f"cmd locale set-app-locales {PKG} --user 0 --locales en")
+    time.sleep(3)
+    sh("dumpsys battery reset")
+    print(sh("logcat -d -s FingertipBattery FingertipHelper | grep -v beginning | tail -8")[-1500:])
 
 if want("shizuku"):
     print("== stopping the helper from the screen")
