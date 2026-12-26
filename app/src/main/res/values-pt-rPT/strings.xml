@@ -387,7 +387,7 @@
     <string name="bat_since">Desde o último carregamento</string>
     <string name="bat_before">Antes deste carregamento</string>
     <string name="bat_drain_none">Ainda não há nada aqui. Use o telemóvel durante algum tempo sem o cabo.</string>
-    <string name="bat_per_hour">%1$s por hora</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">Ecrã ligado</string>
     <string name="bat_screen_off">Ecrã desligado</string>
     <string name="bat_asleep">em repouso %1$s do tempo</string>

@@ -488,6 +488,13 @@ if want("battery"):
         with sqlite3.connect(copy) as db:
             return db.execute(f"SELECT {what} FROM samples ORDER BY rowid").fetchall()
 
+    def flush():
+        """The record is written in batches, and whenever the screen goes off or on."""
+        sh("input keyevent SLEEP")
+        time.sleep(3)
+        sh("input keyevent WAKEUP; wm dismiss-keyguard")
+        time.sleep(3)
+
     def open_battery():
         home()
         sh("input swipe 540 1750 540 1750 900")
@@ -507,7 +514,7 @@ if want("battery"):
             time.sleep(1.5)
         return [t for page in out for t in page]
 
-    sh("dumpsys battery unplug; dumpsys battery set level 80")
+    sh("dumpsys battery unplug; dumpsys battery set status 3; dumpsys battery set level 80")
     ok("the menu opens it", open_battery())
     ok("nothing is recorded before you say so", bool(shows("Keep a battery record")) and any(t == "80%" for t, _, _ in screen()))
     picture("30-battery-new")
@@ -523,12 +530,9 @@ if want("battery"):
     for level in range(79, 84):
         sh(f"dumpsys battery set level {level}")
         time.sleep(1.5)
-    sh("dumpsys battery unplug")
+    sh("dumpsys battery unplug; dumpsys battery set status 3")
     time.sleep(1)
-    sh("input keyevent SLEEP")
-    time.sleep(4)
-    sh("input keyevent WAKEUP; wm dismiss-keyguard")
-    time.sleep(3)
+    flush()
     rows = recorded()
     print("  " + " ".join(f"{level}{'+' if plugged else ''}{'' if lit else '*'}" for _, _, level, plugged, lit in rows))
     levels = [r[2] for r in rows]
@@ -538,19 +542,20 @@ if want("battery"):
 
     print("== what recording costs")
     browse("still")
-    time.sleep(20)
+    flush()
+    time.sleep(10)
     n, a = len(recorded()), cpu_of(PKG)[PKG]
-    time.sleep(125)
-    used = (cpu_of(PKG)[PKG] - a) / 125
-    more = len(recorded()) - n
-    ok("a line a minute", 1 <= more <= 4, f"{more} in 2 minutes")
+    time.sleep(180)
+    used = (cpu_of(PKG)[PKG] - a) / 180
+    flush()
+    more = len(recorded()) - n - 2
+    ok("a line a minute", 2 <= more <= 4, f"{more} in 3 minutes")
     ok("it costs next to nothing", used < 0.5, f"{used:.2f}% of one core")
     end_launcher()
     home()
-    before = len(recorded())
     sh("dumpsys battery set level 70")
-    time.sleep(2)
-    ok("it goes on after the launcher's process ended", len(recorded()) > before)
+    flush()
+    ok("it goes on after the launcher's process ended", any(level == 70 for _, _, level, _, _ in recorded()))
     open_battery()
     swipe_up()
     swipe_up()

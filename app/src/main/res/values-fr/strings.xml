@@ -387,7 +387,7 @@
     <string name="bat_since">Depuis la dernière charge</string>
     <string name="bat_before">Avant cette charge</string>
     <string name="bat_drain_none">Rien pour l\'instant. Utilisez le téléphone un moment sans le câble.</string>
-    <string name="bat_per_hour">%1$s par heure</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">Écran allumé</string>
     <string name="bat_screen_off">Écran éteint</string>
     <string name="bat_asleep">en veille %1$s du temps</string>

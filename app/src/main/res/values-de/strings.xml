@@ -387,7 +387,7 @@
     <string name="bat_since">Seit dem letzten Laden</string>
     <string name="bat_before">Vor diesem Laden</string>
     <string name="bat_drain_none">Noch nichts zu sehen. Benutze das Handy eine Weile ohne Kabel.</string>
-    <string name="bat_per_hour">%1$s pro Stunde</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">Bildschirm an</string>
     <string name="bat_screen_off">Bildschirm aus</string>
     <string name="bat_asleep">%1$s der Zeit im Schlaf</string>

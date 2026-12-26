@@ -101,6 +101,25 @@ class BatteryMathTest {
     }
 
     @Test
+    fun stayingOnTheCableAfterwardsIsNotCharging() {
+        val b = Pretend(start, 5_000_000, 1_000_000.0)
+        b.go(1 * HOUR, 3_000_000.0, screen = false, plugged = true)
+        b.go(7 * HOUR, 0.0, screen = false, plugged = true, watts = 0.0)
+        b.sample(screen = true, plugged = false)
+        val c = BatteryMath.charges(b.samples).single()
+        assertEquals(20 to 80, c.fromLevel to c.toLevel)
+        near(1.0 * HOUR, c.ms.toDouble(), 1.0 * MIN)
+        assertTrue(c.power.last().first <= HOUR)
+    }
+
+    @Test
+    fun aCapacityThatCannotBeTrueIsNotBelieved() {
+        fun design(mah: Int) = BatteryReport.make(weeks().samples, emptyList(), mah, ZoneId.of("UTC")) { _, _ -> emptyList() }.design
+        assertEquals(0, design(1000))
+        assertEquals(4_500_000, design(4500)) // a new battery may well hold a bit more than it says
+    }
+
+    @Test
     fun aShortChargeTellsNothingAboutHealth() {
         val b = Pretend(start, 5_000_000, 2_500_000.0)
         b.go(30 * MIN, 1_500_000.0, screen = false, plugged = true)
@@ -211,8 +230,9 @@ class BatteryMathTest {
         // A phone that always says the same doesn't know: the level has to do.
         val stuck = listOf(60, 62).map { Sample(it.toLong(), 0, 0, 1, 1234, it, 0, 0, 0, false, true) }
         assertEquals(listOf(3_000_000, 3_100_000), BatteryMath.normalize(stuck, 5_000_000).map { it.charge })
-        assertEquals(4.0, Sample(0, 0, 0, 1, 0, 0, 0, 4000, -1_000_000, false, true).watts, 1e-9)
-        assertEquals(4.0, Sample(0, 0, 0, 1, 0, 0, 0, 4000, 1_000, false, true).watts, 1e-9)
+        fun power(vararg currents: Int) = BatteryMath.normalize(currents.map { Sample(0, 0, 0, 1, 0, 0, 0, 4000, it, false, true) }, 5_000_000).map { it.watts }
+        assertEquals(listOf(4.0, 0.02), power(-1_000_000, 5_000)) // microamperes: 5 mA is next to nothing
+        assertEquals(listOf(4.0, 20.0), power(-1_000, 5_000)) // milliamperes: 5 A is a fast charge
     }
 
     /** Three weeks: every day down from 90 to about 30 and back up. */

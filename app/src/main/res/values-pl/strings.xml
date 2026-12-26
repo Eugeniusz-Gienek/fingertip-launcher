@@ -387,7 +387,7 @@
     <string name="bat_since">Od ostatniego ładowania</string>
     <string name="bat_before">Przed tym ładowaniem</string>
     <string name="bat_drain_none">Jeszcze nic tu nie ma. Poużywaj telefonu przez chwilę bez kabla.</string>
-    <string name="bat_per_hour">%1$s na godzinę</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">Ekran włączony</string>
     <string name="bat_screen_off">Ekran wyłączony</string>
     <string name="bat_asleep">uśpiony przez %1$s czasu</string>

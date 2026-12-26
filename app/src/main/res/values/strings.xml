@@ -388,7 +388,7 @@
     <string name="bat_since">Since the last charge</string>
     <string name="bat_before">Before this charge</string>
     <string name="bat_drain_none">Nothing here yet. Use the phone for a while without the cable.</string>
-    <string name="bat_per_hour">%1$s per hour</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">Screen on</string>
     <string name="bat_screen_off">Screen off</string>
     <string name="bat_asleep">asleep %1$s of the time</string>

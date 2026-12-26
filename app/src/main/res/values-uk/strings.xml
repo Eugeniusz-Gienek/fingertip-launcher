@@ -387,7 +387,7 @@
     <string name="bat_since">Після останнього заряджання</string>
     <string name="bat_before">Перед цим заряджанням</string>
     <string name="bat_drain_none">Поки що тут нічого немає. Покористуйтеся телефоном трохи без кабелю.</string>
-    <string name="bat_per_hour">%1$s за годину</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">Екран увімкнено</string>
     <string name="bat_screen_off">Екран вимкнено</string>
     <string name="bat_asleep">спав %1$s часу</string>

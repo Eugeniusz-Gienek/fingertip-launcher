@@ -387,7 +387,7 @@
     <string name="bat_since">前回の充電から</string>
     <string name="bat_before">今回の充電の前</string>
     <string name="bat_drain_none">まだ何もありません。しばらくケーブルを外して使ってみてください。</string>
-    <string name="bat_per_hour">1時間あたり%1$s</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">画面オン</string>
     <string name="bat_screen_off">画面オフ</string>
     <string name="bat_asleep">%1$sの時間はスリープ</string>

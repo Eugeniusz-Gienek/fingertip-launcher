@@ -8,6 +8,7 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.SystemClock
 import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * What the launcher can tell about heat without the helper: battery temperature over the last five
@@ -54,7 +55,11 @@ internal object HeatLog {
         return LongArray(points.size) { points[it].first } to FloatArray(points.size) { points[it].second }
     }
 
-    class Now(val celsius: Float?, val watts: Double?, val charging: Boolean, val throttling: Int)
+    /** [amps] and [watts] without a sign: [charging] tells which way it goes. */
+    class Now(val celsius: Float?, val watts: Double?, val charging: Boolean, val throttling: Int, val amps: Double? = null)
+
+    /** The biggest current this phone has reported so far, in whatever unit it uses. */
+    @Volatile private var biggest = 0
 
     fun now(context: Context): Now {
         val b = try {
@@ -66,21 +71,28 @@ internal object HeatLog {
         val volts = (b?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0) / 1000.0
         val status = b?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val current = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
+        if (current != Int.MIN_VALUE) biggest = max(biggest, abs(current))
         return Now(
             celsius = if (tenths == Int.MIN_VALUE) null else tenths / 10f,
-            watts = watts(current, volts),
+            watts = watts(current, volts, biggest),
             charging = status == BatteryManager.BATTERY_STATUS_CHARGING,
             throttling = context.getSystemService(PowerManager::class.java)?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE,
+            amps = amps(current, biggest),
         )
     }
 
     /**
-     * Android says microamperes, but some phones report milliamperes; a running phone never draws
-     * less than 10 mA, so a smaller number must be the latter. Phones don't agree on the sign either.
+     * Android says microamperes, but some phones report milliamperes. One number alone doesn't tell: 5000
+     * is a fast charge or next to nothing. The [biggest] one so far does, because no phone gets to 30 A,
+     * and every one uses more than 30 mA with its screen on. Phones don't agree on the sign either.
      */
-    internal fun watts(current: Int, volts: Double): Double? {
-        if (current == 0 || current == Int.MIN_VALUE || volts <= 0) return null
-        val amps = abs(current.toDouble()) / if (abs(current.toDouble()) < 10_000) 1_000 else 1_000_000
-        return amps * volts
+    internal fun amps(current: Int, biggest: Int): Double? {
+        if (current == 0 || current == Int.MIN_VALUE) return null
+        return abs(current.toDouble()) / if (inMilliamps(biggest)) 1_000 else 1_000_000
     }
+
+    internal fun inMilliamps(biggest: Int): Boolean = biggest < 30_000
+
+    internal fun watts(current: Int, volts: Double, biggest: Int = abs(current)): Double? =
+        if (volts <= 0) null else amps(current, biggest)?.let { it * volts }
 }

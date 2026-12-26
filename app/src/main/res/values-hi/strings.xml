@@ -387,7 +387,7 @@
     <string name="bat_since">पिछले चार्ज के बाद से</string>
     <string name="bat_before">इस चार्ज से पहले</string>
     <string name="bat_drain_none">यहाँ अभी कुछ नहीं है। फ़ोन को कुछ देर बिना केबल के इस्तेमाल करें।</string>
-    <string name="bat_per_hour">%1$s प्रति घंटा</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">स्क्रीन चालू</string>
     <string name="bat_screen_off">स्क्रीन बंद</string>
     <string name="bat_asleep">%1$s समय नींद में</string>

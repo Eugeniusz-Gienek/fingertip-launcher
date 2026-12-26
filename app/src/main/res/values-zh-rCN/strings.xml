@@ -387,7 +387,7 @@
     <string name="bat_since">自上次充电以来</string>
     <string name="bat_before">本次充电之前</string>
     <string name="bat_drain_none">这里还没有内容。请拔掉充电线使用一会儿。</string>
-    <string name="bat_per_hour">每小时 %1$s</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">亮屏</string>
     <string name="bat_screen_off">息屏</string>
     <string name="bat_asleep">%1$s 的时间处于休眠</string>

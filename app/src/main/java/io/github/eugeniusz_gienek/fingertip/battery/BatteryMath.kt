@@ -1,5 +1,6 @@
 package io.github.eugeniusz_gienek.fingertip.battery
 
+import io.github.eugeniusz_gienek.fingertip.monitor.HeatLog
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -31,7 +32,7 @@ internal class Sample(
     /** ms from this sample to a later one. The clock may have been set in between, the phone's uptime can't be. */
     fun until(later: Sample): Long = max(0, if (boot == later.boot) later.elapsed - elapsed else later.time - time)
 
-    val watts: Double get() = abs(microamps.toDouble()) / (if (abs(microamps) < 10_000) 1_000 else 1_000_000) * millivolts / 1000
+    val watts: Double get() = abs(microamps.toDouble()) / 1_000_000 * millivolts / 1000
 }
 
 /** What was on the screen at some point, from Android's usage records. */
@@ -80,18 +81,19 @@ internal object BatteryMath {
     const val MEASURE_POINTS = 25
 
     /**
-     * Phones don't agree on units: µAh is what Android asks for, some report mAh. Phones that don't tell
-     * at all get by on the level in %, which is coarser but works. [design]: µAh when new.
+     * Phones don't agree on units: µAh and µA are what Android asks for, some report mAh or mA. Phones that
+     * don't tell at all get by on the level in %, which is coarser but works. [design]: µAh when new.
      */
     fun normalize(samples: List<Sample>, design: Int): List<Sample> {
         val top = samples.maxOfOrNull { it.charge } ?: return samples
         val factor = if (top in 1..99_999) 1000 else 1
         val tells = samples.mapTo(HashSet()) { it.charge }.size > 1 && top > 0
-        if (tells && factor == 1) return samples
+        val currentFactor = if (HeatLog.inMilliamps(samples.maxOf { abs(it.microamps) })) 1000 else 1
+        if (tells && factor == 1 && currentFactor == 1) return samples
         return samples.map {
             Sample(
                 it.time, it.elapsed, it.awake, it.boot, if (tells) it.charge * factor else (design / 100.0 * it.level).toInt(),
-                it.level, it.tenths, it.millivolts, it.microamps, it.plugged, it.screenOn,
+                it.level, it.tenths, it.millivolts, it.microamps * currentFactor, it.plugged, it.screenOn,
             )
         }
     }
@@ -129,11 +131,13 @@ internal object BatteryMath {
         val gained = fullest.charge - first.charge
         val top = run.maxOf { it.level }
         if (top - first.level < 2 && gained <= 0 || run.size < 2) return@mapNotNull null
-        val on = run.filter { it.plugged }
+        // Many a phone stays on the cable for hours after it's full: that's not charging any more.
+        val done = run.indexOfFirst { it.charge >= fullest.charge - fullest.charge / 500 }
+        val on = run.subList(0, done + 1).filter { it.plugged }
         Charge(
             from = first.time,
-            to = run.last().time,
-            ms = first.until(run.last()),
+            to = run[done].time,
+            ms = first.until(run[done]),
             fromLevel = first.level,
             toLevel = top,
             gained = max(0, gained),

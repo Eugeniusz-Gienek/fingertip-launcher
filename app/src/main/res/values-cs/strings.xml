@@ -387,7 +387,7 @@
     <string name="bat_since">Od posledního nabíjení</string>
     <string name="bat_before">Před tímto nabíjením</string>
     <string name="bat_drain_none">Zatím tu nic není. Chvíli telefon používejte bez kabelu.</string>
-    <string name="bat_per_hour">%1$s za hodinu</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">Zapnutá obrazovka</string>
     <string name="bat_screen_off">Vypnutá obrazovka</string>
     <string name="bat_asleep">%1$s času spal</string>

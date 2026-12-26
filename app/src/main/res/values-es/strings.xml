@@ -387,7 +387,7 @@
     <string name="bat_since">Desde la última carga</string>
     <string name="bat_before">Antes de esta carga</string>
     <string name="bat_drain_none">Aún no hay nada. Usa el teléfono un rato sin el cable.</string>
-    <string name="bat_per_hour">%1$s por hora</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">Pantalla encendida</string>
     <string name="bat_screen_off">Pantalla apagada</string>
     <string name="bat_asleep">en reposo el %1$s del tiempo</string>

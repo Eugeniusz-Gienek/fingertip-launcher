@@ -49,7 +49,8 @@ internal class BatteryReport(
             val charges = (kept.associateBy { it.from } + fresh.associateBy { it.from }).values.sortedBy { it.from }
                 .let { all -> if (tells) all else all.map { it.withoutCapacity() } }
             val capacity = BatteryMath.capacityNow(charges)
-            val design = if (designMah > 0) designMah * 1000 else 0
+            // Some phones carry a number that can't be true (1000 mAh, say). Then better none.
+            val design = (designMah * 1000).takeIf { it > 0 && capacity < it * 1.25 } ?: 0
             val full = when {
                 capacity > 0 -> capacity
                 design > 0 -> design

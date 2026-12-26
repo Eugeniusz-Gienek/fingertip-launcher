@@ -35,7 +35,6 @@ import io.github.eugeniusz_gienek.fingertip.monitor.Kit
 import io.github.eugeniusz_gienek.fingertip.monitor.MonitorColors
 import java.time.ZoneId
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -177,11 +176,9 @@ internal class BatteryScreen(
         val percent = b.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / b.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
         level.text = formats.percent(percent.toFloat(), 0)
         val heat = HeatLog.now(activity)
-        val current = activity.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) ?: 0
-        val milliamps = if (current == 0 || current == Int.MIN_VALUE) null else abs(current) / (if (abs(current) < 10_000) 1 else 1000)
         now.text = listOfNotNull(
             heat.watts?.let { text(if (heat.charging) R.string.mon_power_charging else R.string.mon_power_using, formats.measure(it, MeasureUnit.WATT, 1)) },
-            milliamps?.let { (if (heat.charging) "+" else "−") + number(it) + " mA" },
+            heat.amps?.let { (if (heat.charging) "+" else "−") + number((it * 1000).roundToInt()) + " mA" },
             heat.celsius?.let(formats::celsius),
         ).joinToString(" · ")
 
@@ -237,7 +234,7 @@ internal class BatteryScreen(
         })
     }
 
-    private fun note(s: String): TextView = kit.label(13f, MonitorColors.DIM, s).also { add(it, 4) }
+    private fun note(s: String, above: Int = 4): TextView = kit.label(13f, MonitorColors.DIM, s).also { add(it, above) }
 
     private fun add(v: View, above: Int = 0) = body.addView(v, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = kit.dp(above) })
 
@@ -250,7 +247,7 @@ internal class BatteryScreen(
         section(R.string.bat_record_title)
         note(text(R.string.bat_record_text))
         add(kit.button(text(R.string.bat_record_start)) { record(true) }, 14)
-        androidSays()?.let { note(it) }
+        androidSays()?.let { note(it, 14) }
     }
 
     // ---------------------------------------------------------------- health
@@ -279,7 +276,7 @@ internal class BatteryScreen(
                 }, 10)
             }
         }
-        androidSays()?.let { note(it) }
+        androidSays()?.let { note(it, 8) }
         if (r.capacity <= 0 && !HelperClient.connected) {
             note(text(R.string.bat_health_helper))
             add(chips(kit.chip(text(R.string.mon_title), openMonitor)), 8)
@@ -390,8 +387,9 @@ internal class BatteryScreen(
 
     private fun drain(r: BatteryReport) {
         val d = r.drain
-        section(if (r.charging) R.string.bat_before else R.string.bat_since, d?.let { formats.duration(it.on.ms + it.off.ms) } ?: "")
-        if (d == null || d.on.ms + d.off.ms < 60_000) {
+        val time = d?.let { it.on.ms + it.off.ms } ?: 0
+        section(if (r.charging) R.string.bat_before else R.string.bat_since, if (time < 60_000) "" else formats.duration(time))
+        if (d == null || time < 60_000) {
             note(text(R.string.bat_drain_none))
             return
         }
@@ -437,7 +435,7 @@ internal class BatteryScreen(
         add(kit.button(text(R.string.bat_usage_settings)) {
             leave(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", activity.packageName, null)), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }, 10)
-        note(text(R.string.bat_usage_restricted))
+        note(text(R.string.bat_usage_restricted), 14)
         add(chips(kit.chip(text(R.string.app_info)) {
             leave(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
         }), 8)
@@ -526,11 +524,12 @@ internal class BatteryScreen(
         maximumFractionDigits = 2
     }.format(v)
 
-    private fun date(time: Long): String = DateUtils.formatDateTime(activity, time, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR)
+    /** With the year only if it isn't this one. */
+    private fun date(time: Long): String = DateUtils.formatDateTime(activity, time, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
 
     /** "21:40" today, "24 Dec, 21:40" otherwise. */
     private fun moment(time: Long): String = DateUtils.formatDateTime(
-        activity, time, DateUtils.FORMAT_SHOW_TIME or if (DateUtils.isToday(time)) 0 else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR,
+        activity, time, DateUtils.FORMAT_SHOW_TIME or if (DateUtils.isToday(time)) 0 else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH,
     )
 
     /** For apps that aren't in the launcher's list, like the system's own screens. */

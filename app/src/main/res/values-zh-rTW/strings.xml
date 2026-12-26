@@ -387,7 +387,7 @@
     <string name="bat_since">自上次充電以來</string>
     <string name="bat_before">本次充電之前</string>
     <string name="bat_drain_none">這裡還沒有內容。請拔掉充電線使用一會兒。</string>
-    <string name="bat_per_hour">每小時 %1$s</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">螢幕開啟</string>
     <string name="bat_screen_off">螢幕關閉</string>
     <string name="bat_asleep">%1$s 的時間處於休眠</string>

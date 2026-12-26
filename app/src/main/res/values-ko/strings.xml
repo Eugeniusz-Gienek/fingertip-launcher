@@ -387,7 +387,7 @@
     <string name="bat_since">마지막 충전 이후</string>
     <string name="bat_before">이번 충전 전</string>
     <string name="bat_drain_none">아직 아무것도 없습니다. 케이블 없이 잠시 사용해 보세요.</string>
-    <string name="bat_per_hour">시간당 %1$s</string>
+    <string name="bat_per_hour">%1$s/h</string>
     <string name="bat_screen_on">화면 켜짐</string>
     <string name="bat_screen_off">화면 꺼짐</string>
     <string name="bat_asleep">전체 시간의 %1$s 절전</string>
