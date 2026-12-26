@@ -97,6 +97,10 @@ version, and when you uninstall the launcher it ends too. It keeps the 5 minutes
 writes nothing down, never goes online and talks to nobody but the launcher. Tap "Helper" at the top of
 the screen to stop it.
 
+So you don't have to think of it: if the helper was in use and still isn't back a few minutes after a
+restart, there's one quiet notification that gets you to the right place. "Stop reminding me" is right on
+it, and the launcher settings bring it back.
+
 ### Live notification
 
 Opening "What's running" sends the app you suspect to the background, and there it often behaves. So
@@ -143,8 +147,29 @@ cheaper than going to 100%. Good for comparing charges, not for predicting the d
 What an app "used" is everything the phone needed meanwhile, so a sync in the background lands on the
 app in front. Good enough to see that it's the game and not the reader.
 
+Until the first measured charge the percentages go by the phone's own charge counter, which usually is
+closer to the truth than what the battery held when new.
+
 Details are kept for 40 days and the charges for good, all of it inside the launcher. You can stop
 recording and delete everything at the bottom of the screen.
+
+### Battery notification
+
+The short version, always at hand: the current right now and how long it will last, and below that the
+average since the cable came out (mA, % per hour, mAh altogether). Unfold it for screen on and screen
+off on their own. On the charger it's the same the other way round, with the time until full. The time
+in the header counts from when the cable went in or came out.
+
+Off by default. The bell at the top of the battery screen switches it on, or the menu of the live
+notification. There you also choose what's in the status bar (level, temperature or just an icon) and
+whether it's a notification of its own or part of the live one. In that case you pick what the folded one
+shows: CPU, battery, or a line of each. It works without the helper but needs the battery record.
+
+If your Android puts the two into one bundle and that bothers you, make them one.
+
+The time left goes by how it went since the last charge, and during the first hours also by your last
+week, so ten minutes of a game don't make it panic. Like the other one it rests while the screen is
+off. This one does show on the lock screen, there's nothing secret about it.
 
 ## Permissions - just these
 

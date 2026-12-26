@@ -55,8 +55,8 @@ internal object HeatLog {
         return LongArray(points.size) { points[it].first } to FloatArray(points.size) { points[it].second }
     }
 
-    /** [amps] and [watts] without a sign: [charging] tells which way it goes. */
-    class Now(val celsius: Float?, val watts: Double?, val charging: Boolean, val throttling: Int, val amps: Double? = null)
+    /** [amps] and [watts] without a sign: [charging] tells which way it goes. [level] in %, -1 if unknown. */
+    class Now(val celsius: Float?, val watts: Double?, val charging: Boolean, val throttling: Int, val amps: Double? = null, val level: Int = -1)
 
     /** The biggest current this phone has reported so far, in whatever unit it uses. */
     @Volatile private var biggest = 0
@@ -78,6 +78,7 @@ internal object HeatLog {
             charging = status == BatteryManager.BATTERY_STATUS_CHARGING,
             throttling = context.getSystemService(PowerManager::class.java)?.currentThermalStatus ?: PowerManager.THERMAL_STATUS_NONE,
             amps = amps(current, biggest),
+            level = b?.let { it.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / it.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1) } ?: -1,
         )
     }
 

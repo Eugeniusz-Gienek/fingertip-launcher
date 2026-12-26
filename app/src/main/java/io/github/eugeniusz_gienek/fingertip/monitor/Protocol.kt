@@ -5,7 +5,7 @@ import android.os.Parcel
 /** What the launcher and the helper say to each other (over a plain Binder). */
 internal object Protocol {
     /** Raise this when anything below changes: a helper of another version gets replaced. */
-    const val VERSION = 3
+    const val VERSION = 4
     const val DESCRIPTOR = "io.github.eugeniusz_gienek.fingertip.monitor.Helper"
 
     const val SNAPSHOT = 1
@@ -22,6 +22,9 @@ internal object Protocol {
 
     /** Lets the launcher see which app was on the screen when ("usage access"). */
     const val ALLOW_USAGE = 8
+
+    /** An app's name, for those that Android hides from the launcher. */
+    const val LABEL = 9
 
     /** Provider calls from the helper to the launcher. */
     const val AUTHORITY_SUFFIX = ".monitor"

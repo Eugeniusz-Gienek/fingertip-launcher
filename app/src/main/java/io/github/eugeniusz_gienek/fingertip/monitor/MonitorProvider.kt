@@ -23,6 +23,7 @@ class MonitorProvider : ContentProvider() {
                 val binder = extras?.getBinder(Protocol.KEY_BINDER) ?: return null
                 if (extras.getInt(Protocol.KEY_VERSION) != Protocol.VERSION) return null
                 HelperClient.attached(binder, extras.getInt(Protocol.KEY_PID))
+                context?.let(HelperReminder::arrived)
                 Bundle().apply { putBinder(Protocol.KEY_BINDER, HelperClient.token) }
             }
             Protocol.CALL_STATUS -> Bundle().apply { putInt(Protocol.KEY_PID, HelperClient.pid) }

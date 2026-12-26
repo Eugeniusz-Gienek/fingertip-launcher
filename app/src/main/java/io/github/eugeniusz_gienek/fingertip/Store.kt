@@ -48,6 +48,17 @@ class Store(context: Context) {
     /** Its helper was started through Shizuku, so start it that way again after the phone restarts. */
     var helperViaShizuku by boolPref(KEY_HELPER_SHIZUKU, false)
 
+    /** The helper has been here, and nobody stopped it on purpose. */
+    var helperUsed by boolPref(KEY_HELPER_USED, false)
+
+    /** Say so when it's missing after a restart of the phone. */
+    var helperReminder by boolPref(KEY_HELPER_REMINDER, true)
+
+    /** The start of the phone (they're counted) in which that has been said. */
+    var helperMissedIn: Int
+        get() = prefs.getInt(KEY_HELPER_MISSED, -1)
+        set(v) = prefs.edit().putInt(KEY_HELPER_MISSED, v).apply()
+
     // ---- gestures (see [Gesture] for the values); defaults are how the launcher always behaved
 
     var gestureUp by stringPref(KEY_GESTURE_UP, Gesture.of(LauncherAction.APP_LIST))
@@ -283,6 +294,7 @@ class Store(context: Context) {
             )
             .put("quickScroll", quickScroll)
             .put("live", live.toJson())
+            .put("helperReminder", helperReminder)
             .put(
                 "look",
                 JSONObject()
@@ -362,6 +374,7 @@ class Store(context: Context) {
         }
         quickScroll = json.optBoolean("quickScroll", quickScroll)
         json.optJSONObject("live")?.let(live::fromJson)
+        helperReminder = json.optBoolean("helperReminder", helperReminder)
         json.optJSONObject("look")?.let { look ->
             fun size(name: String, now: Float, range: ClosedFloatingPointRange<Float>) =
                 look.optDouble(name, now.toDouble()).toFloat().coerceIn(range)
@@ -495,6 +508,9 @@ class Store(context: Context) {
         private const val KEY_HOME_ALIGN = "home_align"
         private const val KEY_MONITOR_USED = "monitor_used"
         private const val KEY_HELPER_SHIZUKU = "helper_via_shizuku"
+        private const val KEY_HELPER_USED = "helper_used"
+        private const val KEY_HELPER_REMINDER = "helper_reminder"
+        private const val KEY_HELPER_MISSED = "helper_missed_in"
         private const val KEY_WP_HOME = "wallpaper_home"
         private const val KEY_WP_HOME_ID = "wallpaper_home_id"
         private const val KEY_WP_LOCK = "wallpaper_lock"

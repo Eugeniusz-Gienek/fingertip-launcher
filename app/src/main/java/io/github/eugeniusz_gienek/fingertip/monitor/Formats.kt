@@ -44,5 +44,7 @@ internal class Formats(private val context: Context) {
         return MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT).formatMeasures(*told.toTypedArray())
     }
 
+    fun hours(count: Int): String = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT).format(Measure(count, MeasureUnit.HOUR))
+
     fun ago(ms: Long): String = context.getString(R.string.mon_ago, duration(ms))
 }

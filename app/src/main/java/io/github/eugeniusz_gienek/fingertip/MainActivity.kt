@@ -74,6 +74,9 @@ import io.github.eugeniusz_gienek.fingertip.battery.BatterySettings
 import io.github.eugeniusz_gienek.fingertip.monitor.Formats
 import io.github.eugeniusz_gienek.fingertip.monitor.HeatLog
 import io.github.eugeniusz_gienek.fingertip.monitor.HelperStarter
+import io.github.eugeniusz_gienek.fingertip.monitor.HelperReminder
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveChannel
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveFolded
 import io.github.eugeniusz_gienek.fingertip.monitor.LiveNotification
 import io.github.eugeniusz_gienek.fingertip.monitor.LiveService
 import io.github.eugeniusz_gienek.fingertip.monitor.LiveSettings
@@ -184,7 +187,10 @@ class MainActivity : Activity() {
     private var battery: BatteryScreen? = null
     private val live by lazy { LiveSettings(this) }
     private var liveBack: (() -> Unit)? = null
-    private var livePending = false
+    private var batteryNoteBack: (() -> Unit)? = null
+
+    /** Which notification waits for Android's permission. */
+    private var notePending: LiveChannel? = null
 
     private val closeDrawerOnBack = OnBackInvokedCallback { closeDrawer(animate = true) }
     private val alarmChanged = object : BroadcastReceiver() {
@@ -238,7 +244,10 @@ class MainActivity : Activity() {
         }
         registerReceiver(alarmChanged, alarmEvents, RECEIVER_NOT_EXPORTED)
 
-        if (intent?.action == ACTION_MONITOR) mainHandler.post { if (!isDestroyed) showMonitor() }
+        when (intent?.action) {
+            ACTION_MONITOR -> mainHandler.post { if (!isDestroyed) showMonitor() }
+            ACTION_BATTERY -> mainHandler.post { if (!isDestroyed) showBattery() }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -246,15 +255,17 @@ class MainActivity : Activity() {
         // Home pressed while we're already in front: back to a clean home screen.
         dialog?.dismiss()
         val toMonitor = intent.action == ACTION_MONITOR
-        if (battery?.awaited != true) battery?.dismiss()
+        val toBattery = intent.action == ACTION_BATTERY
+        if (!toBattery && battery?.awaited != true) battery?.dismiss()
         if (!toMonitor && monitor?.awaited != true && battery?.awaited != true) monitor?.dismiss()
         editor?.apply {
             setOnDismissListener(null)
             dismiss()
         }
         editor = null
-        if (drawerOpen) closeDrawer(animate = !toMonitor)
+        if (drawerOpen) closeDrawer(animate = !toMonitor && !toBattery)
         if (toMonitor) showMonitor()
+        if (toBattery) showBattery()
     }
 
     override fun onResume() {
@@ -267,13 +278,7 @@ class MainActivity : Activity() {
             if (hasAllFilesAccess()) continueRescue() else problem(getString(R.string.wp_rescue_still_off), R.string.open_settings, ::continueRescue)
         }
         // Back from Android's notification settings.
-        if (livePending) {
-            livePending = false
-            if (LiveNotification.allowed(this)) {
-                switchLive(true)
-                showLive(liveBack)
-            }
-        }
+        notePending?.let { if (allowed(it)) notePermitted() else notePending = null }
     }
 
     override fun onStart() {
@@ -283,9 +288,10 @@ class MainActivity : Activity() {
         monitor?.setVisible(true)
         battery?.setVisible(true)
         // After a restart of the phone or an update it needs a new start; if it's running, this does no harm.
-        if (live.on) {
-            if (LiveNotification.allowed(this)) LiveService.start(this) else live.on = false
-        }
+        if (live.on && !allowed(LiveChannel.LIVE)) live.on = false
+        if (live.batteryOn && !allowed(LiveChannel.BATTERY)) live.batteryOn = false
+        if (live.on || live.batteryOn) LiveService.start(this)
+        HelperReminder.check(this)
     }
 
     override fun onStop() {
@@ -918,6 +924,7 @@ class MainActivity : Activity() {
                 repo.apps.firstOrNull { it.component.packageName == packageName && it.user == Process.myUserHandle() }?.let(::displayLabel)
             },
             openAppInfo = { openAppInfo(it, Process.myUid()) },
+            openNote = { showBatteryNote(null) },
             openMonitor = {
                 // It may be right underneath already.
                 battery?.dismiss()
@@ -937,12 +944,14 @@ class MainActivity : Activity() {
             liveChanged()
         }
         val formats = Formats(this)
+        val batteryBack = { showLive(back) }
         showMenu(
             getString(R.string.live_title),
             listOf(
                 MenuItem(getString(R.string.live_item, onOff(live.on)), glyph = R.drawable.ms_notifications) {
                     if (switchLive(!live.on)) showLive(back)
                 },
+                MenuItem(getString(R.string.bat_note_item, onOff(live.batteryOn)), glyph = R.drawable.ms_battery_full) { showBatteryNote(batteryBack) },
                 toggle(R.string.live_graph, live.graph, R.drawable.ms_monitoring) { live.graph = it },
                 toggle(R.string.live_apps, live.apps, R.drawable.ms_apps) { live.apps = it },
                 toggle(R.string.live_memory, live.memory, R.drawable.ms_memory) { live.memory = it },
@@ -964,33 +973,126 @@ class MainActivity : Activity() {
         LiveStatus.CPU -> R.string.live_status_cpu
         LiveStatus.RAM -> R.string.live_status_ram
         LiveStatus.TEMPERATURE -> R.string.mon_battery_temp
+        LiveStatus.LEVEL -> R.string.live_status_level
         LiveStatus.ICON -> R.string.live_status_icon
     }
 
     private fun liveChanged() {
-        if (live.on) LiveService.start(this)
+        LiveService.follow(this)
         showLive(liveBack)
+    }
+
+    /** The battery notification's settings, from the battery screen (no way [back] needed) or from the live one's. */
+    internal fun showBatteryNote(back: (() -> Unit)?) {
+        batteryNoteBack = back
+        fun changed() {
+            LiveService.follow(this)
+            showBatteryNote(back)
+        }
+        fun <T> next(all: List<T>, now: T): T = all[(all.indexOf(now) + 1) % all.size]
+        val items = mutableListOf(
+            MenuItem(getString(R.string.bat_note_item, onOff(live.batteryOn)), glyph = R.drawable.ms_battery_full) {
+                if (switchBatteryNote(!live.batteryOn)) showBatteryNote(back)
+            },
+        )
+        // Only what makes a difference right now.
+        if (live.on) {
+            items += MenuItem(getString(R.string.bat_note_inside, onOff(live.batteryInside)), glyph = R.drawable.ms_notifications) {
+                live.batteryInside = !live.batteryInside
+                changed()
+            }
+        }
+        if (live.on && live.batteryInside) {
+            items += MenuItem(getString(R.string.bat_note_folded, getString(foldedName(live.folded))), glyph = R.drawable.ms_monitoring) {
+                live.folded = next(LiveFolded.entries, live.folded)
+                changed()
+            }
+        } else {
+            items += MenuItem(getString(R.string.live_status, getString(statusName(live.batteryStatus))), glyph = R.drawable.ms_speed) {
+                live.batteryStatus = next(LiveSettings.BATTERY_STATUS, live.batteryStatus)
+                changed()
+            }
+        }
+        showMenu(getString(R.string.bat_note_title), items, back = back)
+    }
+
+    private fun foldedName(folded: LiveFolded): Int = when (folded) {
+        LiveFolded.BOTH -> R.string.bat_note_folded_both
+        LiveFolded.CPU -> R.string.bat_note_folded_cpu
+        LiveFolded.BATTERY -> R.string.bat_note_folded_battery
+    }
+
+    /** False if something has to be asked first; it goes on from there. */
+    private fun switchBatteryNote(on: Boolean): Boolean {
+        if (on && !permitted(LiveChannel.BATTERY)) return false
+        val record = BatterySettings(this)
+        if (on && !record.record) {
+            // Without it there's only the current. Not switched on behind anyone's back, though.
+            dialog?.dismiss()
+            dialog = AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle(R.string.bat_note_title)
+                .setMessage(R.string.bat_note_ask)
+                .setPositiveButton(R.string.bat_record_start) { _, _ ->
+                    record.record = true
+                    BatteryLog.start(this)
+                    battery?.reload()
+                    if (switchBatteryNote(true)) showBatteryNote(batteryNoteBack)
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+            return false
+        }
+        live.batteryOn = on
+        LiveService.follow(this)
+        battery?.showBell()
+        return true
     }
 
     /** False if Android has to be asked first; it goes on from there. */
     private fun switchLive(on: Boolean): Boolean {
-        if (on && !LiveNotification.allowed(this)) {
-            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_PERM_NOTIFY)
-            } else {
-                notificationsBlocked()
-            }
-            return false
-        }
+        if (on && !permitted(LiveChannel.LIVE)) return false
         live.on = on
-        if (on) LiveService.start(this) else LiveService.stop(this)
+        LiveService.follow(this)
         monitor?.showBell()
         return true
     }
 
-    private fun notificationsBlocked() = problem(getString(R.string.live_blocked), R.string.open_settings) {
-        livePending = true
-        startSafely(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+    private fun allowed(which: LiveChannel) = LiveNotification.allowed(this, which.id)
+
+    /** May it be shown? If not, asks, and [notePermitted] goes on from there. */
+    private fun permitted(which: LiveChannel): Boolean {
+        if (allowed(which)) return true
+        notePending = which
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_PERM_NOTIFY)
+        } else {
+            notificationsBlocked()
+        }
+        return false
+    }
+
+    private fun notePermitted() {
+        val which = notePending
+        notePending = null
+        when (which) {
+            LiveChannel.LIVE -> if (switchLive(true)) showLive(liveBack)
+            LiveChannel.BATTERY -> if (switchBatteryNote(true)) showBatteryNote(batteryNoteBack)
+            LiveChannel.REMINDER -> {
+                store.helperReminder = true
+                HelperReminder.check(this)
+                showLauncherSettings()
+            }
+            null -> Unit
+        }
+    }
+
+    private fun notificationsBlocked() {
+        val which = notePending
+        notePending = null // coming back only counts if you went there
+        problem(getString(R.string.live_blocked), R.string.open_settings) {
+            notePending = which
+            startSafely(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        }
     }
 
     private fun openAppInfo(packageName: String, uid: Int) {
@@ -1575,7 +1677,7 @@ class MainActivity : Activity() {
         } ?: "?"
         showMenu(
             "${getString(R.string.app_name)} $version",
-            listOf(
+            listOfNotNull(
                 MenuItem(getString(R.string.appearance), glyph = R.drawable.ms_palette) { showAppearance() },
                 MenuItem(getString(R.string.setting_quick_scroll, onOff(store.quickScroll)), glyph = R.drawable.ms_sort_by_alpha) {
                     store.quickScroll = !store.quickScroll
@@ -1588,6 +1690,8 @@ class MainActivity : Activity() {
                 },
                 MenuItem(getString(R.string.gestures), glyph = R.drawable.ms_swipe) { showGestures() },
                 MenuItem(getString(R.string.live_item, onOff(live.on)), glyph = R.drawable.ms_notifications) { showLive(::showLauncherSettings) },
+                // Only for those who have a helper to forget.
+                if (store.helperUsed || store.monitorUsed) reminderItem() else null,
                 MenuItem(getString(R.string.setting_hidden, visibleKeys(store.hidden).size.toString()), glyph = R.drawable.ms_visibility_off) { showHiddenApps() },
                 MenuItem(getString(R.string.export_setup), glyph = R.drawable.ms_file_export) { pickExport() },
                 MenuItem(getString(R.string.import_setup), glyph = R.drawable.ms_file_open) { pickImport() },
@@ -1600,6 +1704,22 @@ class MainActivity : Activity() {
             ),
             back = ::showHomeMenu,
         )
+    }
+
+    /** After a restart of the phone the helper has to be started again, which is easily forgotten. */
+    private fun reminderItem(): MenuItem {
+        val on = store.helperReminder && allowed(LiveChannel.REMINDER)
+        return MenuItem(getString(R.string.remind_item, onOff(on)), glyph = R.drawable.ms_history) {
+            if (on) {
+                store.helperReminder = false
+                HelperReminder.done(this)
+                showLauncherSettings()
+            } else if (permitted(LiveChannel.REMINDER)) {
+                store.helperReminder = true
+                HelperReminder.check(this)
+                showLauncherSettings()
+            }
+        }
     }
 
     /** The five gestures on the home screen and what each one does. */
@@ -2852,12 +2972,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_PERM_NOTIFY) {
-            if (LiveNotification.allowed(this)) {
-                switchLive(true)
-                showLive(liveBack)
-            } else {
-                notificationsBlocked()
-            }
+            if (notePending?.let(::allowed) != false) notePermitted() else notificationsBlocked()
             return
         }
         if (requestCode != REQ_PERM_PHOTOS) return
@@ -3235,6 +3350,9 @@ class MainActivity : Activity() {
     companion object {
         /** From the live notification: straight to "What's running". */
         const val ACTION_MONITOR = "io.github.eugeniusz_gienek.fingertip.MONITOR"
+
+        /** From the battery notification: straight to the battery screen. */
+        const val ACTION_BATTERY = "io.github.eugeniusz_gienek.fingertip.BATTERY"
 
         const val REQ_WALLPAPER = 1
         const val REQ_EXPORT = 2

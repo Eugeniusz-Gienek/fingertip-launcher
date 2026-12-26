@@ -98,6 +98,17 @@ internal object BatteryMath {
         }
     }
 
+    /**
+     * What 100% is, µAh. [measured] is best. Without it the phone's own counter against its level tells
+     * what the phone itself goes by, and that's still closer than what the battery held when new.
+     */
+    fun full(samples: List<Sample>, measured: Int, design: Int): Int {
+        if (measured > 0) return measured
+        val learned = samples.filter { it.level >= 50 && it.charge > 0 }.map { it.charge * 100L / it.level }.sorted().let { it.getOrNull(it.size / 2) ?: 0L }
+        val believable = design <= 0 || learned in (design * 0.5).toLong()..(design * 1.15).toLong()
+        return if (learned > 0 && believable) learned.toInt() else max(0, design)
+    }
+
     // ---------------------------------------------------------------- charging
 
     /** Stretches on the cable, as index ranges; the last index is the first sample after unplugging (or the newest). */
@@ -277,6 +288,22 @@ internal object BatteryMath {
         }
         val apps = appUsed.map { (app, used) -> AppPart(app, appMs[app] ?: 0, used) }.sortedByDescending { it.used }
         return Drain(samples.firstOrNull()?.time ?: 0, samples.lastOrNull()?.time ?: 0, on, off, apps)
+    }
+
+    /** What went out with the screen on and with it off; less than nothing if it came in. */
+    fun flow(samples: List<Sample>): Pair<Part, Part> {
+        val on = Part()
+        val off = Part()
+        for (i in 1 until samples.size) {
+            val a = samples[i - 1]
+            val b = samples[i]
+            val part = if (a.screenOn) on else off
+            val ms = a.until(b)
+            part.ms += ms
+            part.used += a.charge - b.charge
+            if (!a.screenOn && a.boot == b.boot) part.asleep += (ms - (b.awake - a.awake)).coerceIn(0, ms)
+        }
+        return on to off
     }
 
     private fun weightOf(screenOn: Boolean) = if (screenOn) 15.0 else 1.0

@@ -82,6 +82,11 @@
                 android:value="Shows CPU, memory and battery use live in a notification the user has switched on" />
         </service>
 
+        <!-- "Stop reminding me" in the reminder to start the helper. -->
+        <receiver
+            android:name=".monitor.HelperReminder$NoMoreReminders"
+            android:exported="false" />
+
         <!--
             "What's running": where the helper (a part of this APK running with adb's rights) hands
             itself over to the launcher. Only adb and the system hold this permission, no app can.

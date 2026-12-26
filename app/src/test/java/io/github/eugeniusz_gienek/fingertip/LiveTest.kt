@@ -13,10 +13,16 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.TextView
+import io.github.eugeniusz_gienek.fingertip.battery.BatteryLog
+import io.github.eugeniusz_gienek.fingertip.battery.BatteryNotification
+import io.github.eugeniusz_gienek.fingertip.battery.BatterySettings
+import io.github.eugeniusz_gienek.fingertip.battery.Part
+import io.github.eugeniusz_gienek.fingertip.battery.Session
 import io.github.eugeniusz_gienek.fingertip.monitor.AppState
 import io.github.eugeniusz_gienek.fingertip.monitor.AppUsage
 import io.github.eugeniusz_gienek.fingertip.monitor.HeatLog
 import io.github.eugeniusz_gienek.fingertip.monitor.HelperClient
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveFolded
 import io.github.eugeniusz_gienek.fingertip.monitor.LiveNotification
 import io.github.eugeniusz_gienek.fingertip.monitor.LiveService
 import io.github.eugeniusz_gienek.fingertip.monitor.LiveSettings
@@ -56,6 +62,8 @@ class LiveTest {
         HelperClient.forget()
         app.getSharedPreferences("fingertip", Context.MODE_PRIVATE).edit().clear().commit()
         LiveNotification.createChannel(app)
+        BatteryNotification.createChannel(app)
+        BatteryLog.reset()
     }
 
     private fun usage(app: Int, pkg: String?, label: String, cpu: Float) = AppUsage(app, pkg, label, cpu, cpu, 0, 0, AppState.BACKGROUND, 0, false)
@@ -93,7 +101,7 @@ class LiveTest {
         val live = LiveNotification(app)
         val n = live.build(snapshot, null, heat)
         assertEquals("CPU 54% · The game 40%", small(n)[0])
-        assertTrue(small(n)[1], small(n)[1].startsWith("RAM ") && "Swap" in small(n)[1] && "38.6" in small(n)[1] && "6.2" in small(n)[1])
+        assertTrue(small(n)[1], small(n)[1].startsWith("RAM ") && "Swap" !in small(n)[1] && "38.6" in small(n)[1] && "6.2" in small(n)[1])
         val all = big(n)
         assertTrue(all.toString(), all[0].startsWith("CPU 54% · 38.6"))
         for (s in listOf("RAM", "Swap", "60%", "0%", "The game", "40%", app.getString(R.string.mon_system), "8%", "Work (10)", "3%")) assertTrue("$s in $all", s in all)
@@ -150,7 +158,7 @@ class LiveTest {
         val live = LiveNotification(app)
         for (status in LiveStatus.entries) for (s in listOf(snapshot, null)) {
             LiveSettings(app).status = status
-            assertNotNull(live.build(s, memory, heat).smallIcon)
+            assertNotNull(live.build(s, memory, discharging).smallIcon)
             assertNotNull(live.build(s, memory, HeatLog.Now(null, null, false, 0)).smallIcon)
         }
     }
@@ -162,6 +170,10 @@ class LiveTest {
         live.apps = false
         live.status = LiveStatus.TEMPERATURE
         live.seconds = 10
+        live.batteryOn = true
+        live.batteryInside = true
+        live.folded = LiveFolded.BATTERY
+        live.batteryStatus = LiveStatus.ICON
         val json = Store(app).toJson()
         app.getSharedPreferences("fingertip", Context.MODE_PRIVATE).edit().clear().commit()
         Store(app).loadJson(json)
@@ -170,9 +182,144 @@ class LiveTest {
         assertTrue(live.graph)
         assertEquals(LiveStatus.TEMPERATURE, live.status)
         assertEquals(10, live.seconds)
+        assertFalse(live.batteryOn)
+        assertTrue(live.batteryInside)
+        assertEquals(LiveFolded.BATTERY, live.folded)
+        assertEquals(LiveStatus.ICON, live.batteryStatus)
+    }
+
+    // ---------------------------------------------------------------- the battery
+
+    private val discharging = HeatLog.Now(celsius = 30f, watts = 1.25, charging = false, throttling = 0, amps = 0.297, level = 96)
+    private val hour = 3_600_000L
+
+    /** As on the phone this was made for: 100% are 4200 mAh, 2 h 20 min since the cable came out. */
+    private val session = Session(
+        plugged = false, since = 1_700_000_000_000L, on = Part(hour / 4, 71_000.0), off = Part(2 * hour + hour / 12, 127_000.0),
+        full = 4_200_000, tells = true, usual = 0.0,
+    )
+
+    @Test
+    fun theBatteryInAFewLines() {
+        val b = BatteryNotification(app)
+        val lines = b.lines(session, true, discharging)
+        assertEquals("Now: −297 mA (48 hr left)", lines.now)
+        assertEquals("Average: −85 mA · −2.0%/h (−198 mAh)", lines.average)
+        assertEquals(listOf("Screen on: −284 mA · −6.8%/h", "Screen off: −61 mA · −1.5%/h"), lines.rest)
+        val n = b.build(lines, discharging)
+        assertEquals(lines.now, n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals(lines.average, n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertEquals(3, n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT).toString().lines().size)
+        assertEquals(session.since, n.`when`)
+        assertTrue(n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals(MainActivity.ACTION_BATTERY, shadowOf(n.contentIntent).savedIntent.action)
+        assertEquals(LiveService.ACTION_BATTERY_OFF, shadowOf(n.actions.single().actionIntent).savedIntent.action)
+        assertEquals(LiveService.ACTION_BATTERY_OFF, shadowOf(n.deleteIntent).savedIntent.action)
+    }
+
+    @Test
+    fun chargingTurnsTheSignsAround() {
+        val charging = Session(true, 1, Part(), Part(hour / 2, -380_000.0), 4_200_000, true, 80_000.0)
+        val lines = BatteryNotification(app).lines(charging, true, HeatLog.Now(35f, 5.0, true, 0, amps = 1.162, level = 93))
+        assertTrue(lines.now, lines.now.startsWith("Now: +1,162 mA"))
+        assertEquals("Average: +760 mA · +18.1%/h (+380 mAh)", lines.average)
+        assertEquals(1, lines.rest.size)
+    }
+
+    @Test
+    fun withoutARecordItSaysWhatToDo() {
+        val b = BatteryNotification(app)
+        val none = b.lines(null, false, discharging)
+        assertEquals("Now: −297 mA", none.now)
+        assertEquals(app.getString(R.string.bat_note_need_record), none.average)
+        assertTrue(none.rest.isEmpty())
+        // Recording, but the cable has only just come out.
+        val fresh = b.lines(Session(false, 1, Part(20_000, 900.0), Part(), 4_200_000, true, 0.0), true, discharging)
+        assertTrue(fresh.average, fresh.average.startsWith("96% · 30.0"))
+        // No mA from this phone, and no counter either: percents still work.
+        val coarse = b.lines(Session(false, 1, Part(hour, 400_000.0), Part(), 4_000_000, false, 0.0), true, HeatLog.Now(null, null, false, 0, null, 50))
+        assertTrue(coarse.now, coarse.now.startsWith("Now: 50% ("))
+        assertEquals("Average: −10.0%/h", coarse.average)
+    }
+
+    @Test
+    fun theLiveOneCanTakeTheBatteryIn() {
+        val live = LiveNotification(app)
+        val settings = LiveSettings(app)
+        val lines = BatteryNotification(app).lines(session, true, discharging)
+        val both = live.build(snapshot, null, heat, lines)
+        assertEquals(listOf("CPU 54% · The game 40%", lines.now), small(both))
+        val all = big(both)
+        assertTrue(all.toString(), lines.now + "\n" + lines.below in all)
+        assertTrue(all.toString(), all.any { it.startsWith("RAM ") && "Swap" in it }) // one line instead of two meters
+        assertTrue(all.toString(), "The game" in all)
+        settings.folded = LiveFolded.BATTERY
+        assertEquals(listOf(lines.now, lines.average), small(live.build(snapshot, null, heat, lines)))
+        settings.folded = LiveFolded.CPU
+        assertEquals(small(live.build(snapshot, null, heat)), small(live.build(snapshot, null, heat, lines)))
+        // Without the graph there's room for more apps.
+        settings.graph = false
+        assertTrue("Work (10)" in big(live.build(snapshot, null, heat, lines)))
     }
 
     // ---------------------------------------------------------------- the service
+
+    private fun posted(id: Int) = shadowOf(manager).getNotification(id)
+
+    @Test
+    fun eitherOneRunsWithoutTheOther() {
+        val live = LiveSettings(app)
+        live.batteryOn = true
+        val controller = Robolectric.buildService(LiveService::class.java).create().startCommand(0, 1)
+        val service = shadowOf(controller.get())
+        assertEquals(2, service.lastForegroundNotificationId)
+        waitFor("the battery") { posted(2) != null }
+        assertEquals(null, posted(1))
+
+        fun again(action: String? = null, id: Int) {
+            controller.withIntent(Intent(app, LiveService::class.java).setAction(action)).startCommand(0, id)
+            idle()
+        }
+        live.on = true
+        again(id = 2)
+        assertEquals(1, service.lastForegroundNotificationId)
+        waitFor("both") { posted(1) != null && posted(2) != null }
+
+        live.batteryInside = true
+        again(id = 3)
+        waitFor("one for both") { posted(1) != null && posted(2) == null }
+        live.batteryInside = false
+        again(id = 4)
+        waitFor("both again") { posted(1) != null && posted(2) != null }
+
+        again(LiveService.ACTION_BATTERY_OFF, 5)
+        assertFalse(live.batteryOn)
+        assertFalse(service.isStoppedBySelf)
+        waitFor("the battery to go") { posted(2) == null }
+
+        // Both in one: the button switches off what you see, which is both.
+        live.batteryOn = true
+        live.batteryInside = true
+        again(LiveService.ACTION_OFF, 6)
+        assertFalse(live.on || live.batteryOn)
+        assertTrue(service.isStoppedBySelf)
+        controller.destroy()
+        waitFor("nothing left") { shadowOf(manager).allNotifications.isEmpty() }
+    }
+
+    @Test
+    fun switchingOffTheLiveOneLeavesTheBattery() {
+        val live = LiveSettings(app)
+        live.on = true
+        live.batteryOn = true
+        val controller = Robolectric.buildService(LiveService::class.java).create().startCommand(0, 1)
+        waitFor("both") { posted(1) != null && posted(2) != null }
+        controller.withIntent(Intent(app, LiveService::class.java).setAction(LiveService.ACTION_OFF)).startCommand(0, 2)
+        assertEquals(2, shadowOf(controller.get()).lastForegroundNotificationId)
+        waitFor("the live one to go") { posted(1) == null && posted(2) != null }
+        assertTrue(live.batteryOn)
+        controller.destroy()
+    }
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
@@ -259,6 +406,60 @@ class LiveTest {
         choose(latest(), item(on = true))
         assertFalse(LiveSettings(app).on)
         assertEquals(LiveService::class.java.name, shadowOf(activity).nextStoppedService.component?.className)
+    }
+
+    private fun batteryItem(on: Boolean) = app.getString(R.string.bat_note_item, app.getString(if (on) R.string.state_on else R.string.state_off))
+
+    private fun items() = latest().listView.adapter.let { a -> (0 until a.count).map { a.getItem(it).toString() } }
+
+    @Test
+    fun theBatteryAsksForItsRecordFirst() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        idle()
+        val live = LiveSettings(app)
+        activity.showLive(null)
+        idle()
+        choose(latest(), batteryItem(on = false)) // opens its page
+        assertEquals(app.getString(R.string.bat_note_title), shadowOf(latest()).title.toString())
+        choose(latest(), batteryItem(on = false))
+        assertFalse(live.batteryOn)
+        assertEquals(app.getString(R.string.bat_note_ask), shadowOf(latest()).message.toString())
+        latest().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        assertTrue(live.batteryOn && BatterySettings(app).record)
+        assertTrue(batteryItem(on = true) in items())
+        // The other notification is off, so there's nothing to be part of.
+        assertFalse(items().any { it == app.getString(R.string.bat_note_inside, app.getString(R.string.state_off)) })
+        choose(latest(), app.getString(R.string.live_status, app.getString(R.string.live_status_level)))
+        assertEquals(LiveStatus.TEMPERATURE, live.batteryStatus)
+
+        live.on = true
+        activity.showBatteryNote(null)
+        idle()
+        choose(latest(), app.getString(R.string.bat_note_inside, app.getString(R.string.state_off)))
+        assertTrue(live.together)
+        choose(latest(), app.getString(R.string.bat_note_folded, app.getString(R.string.bat_note_folded_both)))
+        assertEquals(LiveFolded.CPU, live.folded)
+        choose(latest(), batteryItem(on = true))
+        assertFalse(live.batteryOn)
+        assertTrue(BatterySettings(app).record) // that's a matter of its own
+    }
+
+    @Test
+    fun tappingTheBatteryOpensItsScreen() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        idle()
+        controller.newIntent(Intent(MainActivity.ACTION_BATTERY))
+        idle()
+        val screen = ShadowDialog.getLatestDialog()
+        assertTrue(screen.isShowing)
+        controller.newIntent(Intent(MainActivity.ACTION_BATTERY))
+        idle()
+        assertTrue(screen.isShowing)
+        controller.newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        idle()
+        assertFalse(screen.isShowing)
     }
 
     @Test

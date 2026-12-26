@@ -45,7 +45,7 @@ internal class HelperServer(
     // ---------------------------------------------------------------- answering
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-        if (code !in Protocol.SNAPSHOT..Protocol.ALLOW_USAGE) return super.onTransact(code, data, reply, flags)
+        if (code !in Protocol.SNAPSHOT..Protocol.LABEL) return super.onTransact(code, data, reply, flags)
         if (getCallingUid() != launcherUid) throw SecurityException("only for $launcherPackage")
         data.enforceInterface(Protocol.DESCRIPTOR)
         val out = reply ?: return true
@@ -79,6 +79,10 @@ internal class HelperServer(
             Protocol.ALLOW_USAGE -> sys.allowUsage(launcherPackage, launcherUid / Recorder.PER_USER).let {
                 out.writeNoException()
                 out.writeInt(if (it) 1 else 0)
+            }
+            Protocol.LABEL -> label(data.readString() ?: "").let {
+                out.writeNoException()
+                out.writeString(it)
             }
             Protocol.QUIT -> {
                 out.writeNoException()
@@ -174,6 +178,9 @@ internal class HelperServer(
             temperature = FloatArray(slices.size) { slices[it].temperature },
         )
     }
+
+    @Synchronized
+    private fun label(packageName: String): String = identityOf(packageName, launcherUid / Recorder.PER_USER).label
 
     @Synchronized
     private fun processes(app: Int): List<ProcessUsage> = recorder.processes.filter { it.app == app }.map {

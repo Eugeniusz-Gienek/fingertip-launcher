@@ -141,6 +141,7 @@ private class BatteryDb(context: Context) : SQLiteOpenHelper(context, "battery.d
 internal object BatteryLog {
     private const val TAG = "FingertipBattery"
     private const val EVERY_MS = 60_000L
+    private const val WEEK_MS = 7 * 86_400_000L
     const val KEEP_MS = 40 * 86_400_000L
 
     private val thread by lazy { HandlerThread("battery").apply { start() } }
@@ -153,6 +154,15 @@ internal object BatteryLog {
     private var db: BatteryDb? = null
     private var last: Sample? = null
     private val waiting = mutableListOf<Sample>()
+
+    /** The last week, while somebody wants to know the [session]. */
+    private var recent: ArrayDeque<Sample>? = null
+    private var watched = false
+    private var measured = 0
+
+    /** How it's going since the cable went in or came out; null if nobody asked for it, or nothing is recorded. */
+    @Volatile var session: Session? = null
+        private set
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, intent: Intent?) {
@@ -185,8 +195,36 @@ internal object BatteryLog {
                 addAction(Intent.ACTION_SCREEN_OFF)
             }
             app.registerReceiver(receiver, events, null, handler)
+            recall(app)
             tick.run()
         }
+    }
+
+    /** Keeps [session] up to date from now on, as long as recording is on. */
+    fun watch(on: Boolean, ready: () -> Unit = {}) {
+        handler.post {
+            if (watched == on) return@post
+            watched = on
+            recall(context ?: return@post)
+            ready()
+        }
+    }
+
+    private fun recall(app: Context) {
+        recent = null
+        session = null
+        if (!watched) return
+        save(app)
+        guard {
+            measured = BatteryMath.capacityNow(open(app).charges())
+            recent = ArrayDeque(open(app).samples(System.currentTimeMillis() - WEEK_MS))
+        }
+        conclude(app)
+    }
+
+    private fun conclude(app: Context) {
+        val r = recent ?: return
+        session = guard { Session.of(r, measured, Battery.design(app)) }
     }
 
     fun stop() {
@@ -197,6 +235,8 @@ internal object BatteryLog {
             save(app)
             context = null
             last = null
+            recent = null
+            session = null
         }
     }
 
@@ -206,6 +246,7 @@ internal object BatteryLog {
             waiting.clear()
             last = null
             guard { open(from.applicationContext).clear() }
+            recall(context ?: return@post)
         }
     }
 
@@ -227,6 +268,7 @@ internal object BatteryLog {
                 open(from.applicationContext).add(samples)
                 open(from.applicationContext).keep(BatteryMath.charges(samples))
             }
+            recall(context ?: return@post)
         }
     }
 
@@ -236,6 +278,9 @@ internal object BatteryLog {
             context = null
             last = null
             waiting.clear()
+            recent = null
+            watched = false
+            session = null
             db?.close()
             db = null
         }
@@ -268,6 +313,11 @@ internal object BatteryLog {
         waiting += now
         if (turned || waiting.size >= 10) save(app)
         if (before != null && before.plugged && !now.plugged) settle(app)
+        recent?.let {
+            it += now
+            while (it.first().time < now.time - WEEK_MS) it.removeFirst()
+            conclude(app)
+        }
     }
 
     private fun save(app: Context) {
@@ -288,6 +338,7 @@ internal object BatteryLog {
             val recent = db.samples(now - 3 * 86_400_000L)
             db.keep(BatteryMath.news(db.charges(), BatteryMath.charges(BatteryMath.normalize(recent, Battery.design(app) * 1000))))
             db.forgetSamplesBefore(now - KEEP_MS)
+            if (watched) measured = BatteryMath.capacityNow(db.charges())
         }
     }
 
@@ -306,7 +357,14 @@ internal object Battery {
     /** mAh when new: your own number, or what the phone's maker put into it. 0 if nobody knows. */
     fun design(context: Context): Int {
         BatterySettings(context).design.takeIf { it > 0 }?.let { return it }
-        return try {
+        return maker ?: askMaker(context).also { maker = it }
+    }
+
+    /** It never changes, and asking means reading a file. */
+    @Volatile private var maker: Int? = null
+
+    private fun askMaker(context: Context): Int =
+        try {
             val profile = Class.forName("com.android.internal.os.PowerProfile")
             val capacity = profile.getMethod("getBatteryCapacity").invoke(profile.getConstructor(Context::class.java).newInstance(context)) as Double
             capacity.toInt().takeIf { it in 500..50_000 } ?: 0
@@ -315,7 +373,6 @@ internal object Battery {
         } catch (e: RuntimeException) {
             0
         }
-    }
 
     /** May the launcher see which app was on the screen when? */
     fun usageAllowed(context: Context): Boolean =

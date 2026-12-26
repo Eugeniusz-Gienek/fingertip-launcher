@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A made-up battery record for trying out (and photographing) the battery screen without waiting a year:
 
-    make-battery-record.py battery.db
+    make-battery-record.py battery.db [counter]
 
+[counter]: µAh that the charge counter shows at the end. It then starts from anywhere, as on some phones.
 A phone with 5,000 mAh when new, 14 months old, charged most nights, unplugged 3 hours ago.
 """
 import os
@@ -88,6 +89,9 @@ while charge < full * 0.86:
 for screen, minutes in ((True, 38), (False, 55), (True, 24), (False, 20), (True, 500)):
     pass_time(min(minutes * MIN, now - t), MIN if screen else 10 * MIN, 610_000 if screen else 30_000, screen,
               asleep=0.0 if screen else 0.88, tenths=335 if screen else 290, watts=2.4 if screen else 0.1)
+if len(sys.argv) > 2:
+    shift = int(sys.argv[2]) - rows[-1][4]
+    rows = [r[:4] + (r[4] + shift,) + r[5:] for r in rows]
 db.executemany("INSERT INTO samples VALUES (?,?,?,?,?,?,?,?,?,?,?)", rows)
 db.commit()
 db.close()

@@ -22,6 +22,7 @@ import io.github.eugeniusz_gienek.fingertip.battery.Charge
 import io.github.eugeniusz_gienek.fingertip.battery.ColumnsView
 import io.github.eugeniusz_gienek.fingertip.battery.HealthView
 import io.github.eugeniusz_gienek.fingertip.battery.Sample
+import io.github.eugeniusz_gienek.fingertip.battery.Session
 import io.github.eugeniusz_gienek.fingertip.battery.UsageMark
 import io.github.eugeniusz_gienek.fingertip.monitor.HelperClient
 import org.junit.After
@@ -292,6 +293,65 @@ class BatteryMathTest {
     }
 
     @Test
+    fun untilItIsMeasuredThePhonesOwnCounterDecides() {
+        // Holds 4200 of 5000 mAh, and 12 minutes in it went from 96% to 94%. That's 10% an hour, not 8.4.
+        val b = Pretend(start, 4_200_000, 4_032_000.0)
+        b.go(12 * MIN, -420_000.0, screen = true)
+        b.sample(screen = true, plugged = false)
+        val r = BatteryReport.make(b.samples, emptyList(), 5000, ZoneId.of("UTC")) { _, _ -> emptyList() }
+        assertEquals(0, r.capacity)
+        assertEquals(5_000_000, r.design)
+        near(4_200_000.0, r.full.toDouble(), 45_000.0)
+        near(10.0, r.percent(r.drain!!.on.rate), 0.15)
+        assertFalse(r.wholeDrain) // the record began on the way
+        // A counter that says something else entirely isn't believed.
+        assertEquals(5_000_000, BatteryMath.full(b.samples.map { Sample(it.time, 0, 0, 1, it.charge / 5, it.level, 0, 0, 0, false, true) }, 0, 5_000_000))
+        assertEquals(4_300_000, BatteryMath.full(b.samples, 4_300_000, 5_000_000))
+    }
+
+    @Test
+    fun theSessionCountsFromTheLastTimeTheCableMoved() {
+        val b = Pretend(start, 4_000_000, 2_000_000.0)
+        b.go(1 * HOUR, 1_000_000.0, screen = false, plugged = true)
+        val charging = Session.of(b.samples, 0, 4000)!!
+        assertTrue(charging.plugged)
+        near(-25.0, charging.percent(charging.all.rate), 0.6)
+        assertEquals(0L, charging.lasts(75))
+
+        val out = b.time
+        b.go(1 * HOUR, -400_000.0, screen = true)
+        b.go(3 * HOUR, -40_000.0, screen = false, asleep = 0.5)
+        b.sample(screen = true, plugged = false)
+        val s = Session.of(b.samples, 0, 4000)!!
+        assertEquals(out, s.since)
+        assertFalse(s.plugged)
+        assertTrue(s.tells)
+        assertEquals(1 * HOUR to 3 * HOUR, s.on.ms to s.off.ms)
+        near(400_000.0, s.on.rate, 4_000.0)
+        near(1.0, s.percent(s.off.rate), 0.05)
+        near(0.5, s.off.asleep.toDouble() / s.off.ms, 0.01)
+        near(130_000.0, s.all.rate, 1_000.0)
+        // The week is the same four hours, so it's simply what's left at this rate.
+        near(2_480_000 / 130_000.0 * HOUR, s.lasts(62).toDouble(), 12.0 * MIN)
+        assertEquals(0L, s.lasts(62) % (10 * MIN))
+    }
+
+    @Test
+    fun theFirstMinutesDoNotDecideHowLongItLasts() {
+        // A week at 2% an hour, then five minutes of a game at 40%.
+        val b = Pretend(start, 5_000_000, 5_000_000.0)
+        b.go(20 * HOUR, -100_000.0, screen = false)
+        b.go(2 * HOUR, 1_000_000.0, screen = false, plugged = true)
+        b.go(5 * MIN, -2_000_000.0, screen = true)
+        b.sample(screen = true, plugged = false)
+        val s = Session.of(b.samples, 5_000_000, 5000)!!
+        assertTrue("${s.lasts(90) / HOUR}", s.lasts(90) / HOUR in 14..30)
+        // Nothing to go by at all: no promise.
+        val fresh = Pretend(start, 5_000_000, 4_000_000.0).apply { go(5 * MIN, -500_000.0, screen = true) }
+        assertEquals(0L, Session.of(fresh.samples, 0, 5000)!!.lasts(80))
+    }
+
+    @Test
     fun nothingRecordedNothingClaimed() {
         val r = BatteryReport.make(emptyList(), emptyList(), 5000, ZoneId.of("UTC")) { _, _ -> emptyList() }
         assertEquals(0L, r.since)
@@ -317,6 +377,7 @@ class BatteryScreenTest {
         BatteryLog.reset()
         shadowOf(app.getSystemService(AppOpsManager::class.java))
             .setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), app.packageName, AppOpsManager.MODE_DEFAULT)
+        BatteryLog.watch(false)
         plug(level = 80, plugged = false)
     }
 
@@ -435,6 +496,27 @@ class BatteryScreenTest {
         assertTrue(record().let { it.first.size == 1 && it.second.isEmpty() }) // only how it is now
     }
 
+    @Test
+    fun knowsHowItIsGoingWhileSomebodyAsks() {
+        BatteryLog.start(app)
+        settle()
+        assertNull(BatteryLog.session)
+        var ready = 0
+        BatteryLog.watch(true) { ready++ }
+        settle()
+        assertEquals(1, ready)
+        assertFalse(BatteryLog.session!!.plugged)
+        shadowOf(BatteryLog.looper).idleFor(Duration.ofMinutes(3))
+        plug(79, plugged = false)
+        assertTrue(BatteryLog.session!!.on.ms >= 2 * MIN)
+        assertTrue(BatteryLog.session!!.all.used > 0)
+        plug(79, plugged = true)
+        assertTrue(BatteryLog.session!!.plugged)
+        BatteryLog.stop()
+        settle()
+        assertNull(BatteryLog.session)
+    }
+
     /** Fills the record with ten days of an ordinary phone, up to now. */
     private fun tenDays(): Long {
         val days = 10
@@ -492,7 +574,8 @@ class BatteryScreenTest {
         val a = home()
         a.showBattery()
         settle()
-        assertTrue(texts().toString(), "com.game" in texts() && "com.reader" in texts())
+        // Neither is an app the launcher can see: then at least the last word of it.
+        assertTrue(texts().toString(), "Game" in texts() && "Reader" in texts())
         shown(R.string.bat_apps_note)
     }
 

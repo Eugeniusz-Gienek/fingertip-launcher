@@ -12,11 +12,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.icu.util.MeasureUnit
 import android.os.PowerManager
@@ -26,6 +22,7 @@ import android.widget.RemoteViews
 import io.github.eugeniusz_gienek.fingertip.MainActivity
 import io.github.eugeniusz_gienek.fingertip.R
 import io.github.eugeniusz_gienek.fingertip.Store
+import io.github.eugeniusz_gienek.fingertip.battery.BatteryLines
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -47,13 +44,7 @@ internal class LiveNotification(private val context: Context) {
     private var namesFrom = 0L
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val digits = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
-        textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-    }
-
-    private val bounds = Rect()
+    private val badge by lazy { Badge(density) }
 
     /** The two looks. Apps have the same colours in both; they're always written next to their names too. */
     private class Look(val ink: Int, val track: Int, val line: Int, val system: Int, val others: Int)
@@ -71,12 +62,14 @@ internal class LiveNotification(private val context: Context) {
     private val bigGraph by lazy { Picture(density, 280, 76) }
     private val ramMeter by lazy { Picture(density, 160, 12) }
     private val swapMeter by lazy { Picture(density, 160, 12) }
-    private val number by lazy { Picture(density, 24, 24) }
 
     // ---------------------------------------------------------------- building
 
-    /** [s]: from the helper, null without it. [own]: what the launcher can read by itself. */
-    fun build(s: Snapshot?, own: ProcFs.MemInfo?, heat: HeatLog.Now): Notification {
+    /**
+     * [s]: from the helper, null without it. [own]: what the launcher can read by itself.
+     * [power]: the battery notification's lines, if they're to be part of this one.
+     */
+    fun build(s: Snapshot?, own: ProcFs.MemInfo?, heat: HeatLog.Now, power: BatteryLines? = null): Notification {
         val look = if (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) dark else light
         val total = s?.memoryTotal ?: own?.total ?: 0
         val used = total - (s?.memoryAvailable ?: own?.available ?: 0)
@@ -90,8 +83,8 @@ internal class LiveNotification(private val context: Context) {
         val cpu = s?.let { context.getString(R.string.mon_cpu) + " " + formats.percent(it.cpuNow, 0) }
         val swap = if (swapTotal > 0) context.getString(R.string.mon_swap) + " " + formats.size(swapUsed) else null
         val temperature = heat.celsius?.let(formats::celsius)
-        val power = heat.watts?.let { (if (heat.charging) "+" else "") + formats.measure(it, MeasureUnit.WATT, 1) }
-        val battery = if (settings.battery) listOfNotNull(temperature, power) else emptyList()
+        val watts = heat.watts?.let { (if (heat.charging) "+" else "") + formats.measure(it, MeasureUnit.WATT, 1) }
+        val battery = if (settings.battery) listOfNotNull(temperature, watts) else emptyList()
         val slowed = when {
             !settings.battery -> null
             heat.throttling >= PowerManager.THERMAL_STATUS_SEVERE -> context.getString(R.string.mon_heat_severe)
@@ -106,17 +99,20 @@ internal class LiveNotification(private val context: Context) {
         val first = top.firstOrNull()?.let { name(it) + " " + formats.percent(it.cpuNow, 0) }
         // One line and not much room: how much there is altogether is in the big version.
         val brief = context.getString(R.string.mon_ram) + " " + formats.size(used)
-        val rest = listOfNotNull(if (settings.memory) brief else null) + battery + listOfNotNull(if (settings.memory) swap else null)
-        if (cpu != null) {
-            small.setTextViewText(R.id.live_title, listOfNotNull(cpu, first).joinToString(DOT))
-            small.setTextViewText(R.id.live_line, rest.joinToString(DOT))
-            small.setViewVisibility(R.id.live_line, if (rest.isEmpty()) View.GONE else View.VISIBLE)
-        } else {
-            small.setTextViewText(R.id.live_title, rest.ifEmpty { listOf(brief) }.joinToString(DOT))
-            small.setTextViewText(R.id.live_line, hint)
+        // Swap would hardly fit next to the battery.
+        val rest = listOfNotNull(if (settings.memory) brief else null) + battery + listOfNotNull(if (settings.memory && battery.isEmpty()) swap else null)
+        val folded = if (power == null) LiveFolded.CPU else settings.folded
+        val headline = if (cpu != null) listOfNotNull(cpu, first).joinToString(DOT) else rest.ifEmpty { listOf(brief) }.joinToString(DOT)
+        val (title, below) = when (folded) {
+            LiveFolded.BATTERY -> power!!.now to power.average
+            LiveFolded.BOTH -> headline to power!!.now
+            LiveFolded.CPU -> headline to if (cpu != null) rest.joinToString(DOT) else hint!!
         }
+        small.setTextViewText(R.id.live_title, title)
+        small.setTextViewText(R.id.live_line, below)
+        small.setViewVisibility(R.id.live_line, if (below.isEmpty()) View.GONE else View.VISIBLE)
         val graph = s != null && settings.graph
-        small.setViewVisibility(R.id.live_graph, if (graph) View.VISIBLE else View.GONE)
+        small.setViewVisibility(R.id.live_graph, if (graph && folded != LiveFolded.BATTERY) View.VISIBLE else View.GONE)
 
         // ---- expanded: everything that's switched on
         val big = RemoteViews(context.packageName, R.layout.live_big)
@@ -124,9 +120,30 @@ internal class LiveNotification(private val context: Context) {
         val line = hint ?: slowed
         big.setTextViewText(R.id.live_line, line ?: "")
         big.setViewVisibility(R.id.live_line, if (line == null) View.GONE else View.VISIBLE)
-        big.setViewVisibility(R.id.live_ram, if (settings.memory) View.VISIBLE else View.GONE)
-        big.setViewVisibility(R.id.live_swap, if (settings.memory && swapTotal > 0) View.VISIBLE else View.GONE)
-        if (settings.memory) {
+        big.setTextViewText(R.id.live_power, power?.let { it.now + "\n" + it.below } ?: "")
+        big.setViewVisibility(R.id.live_power, if (power == null) View.GONE else View.VISIBLE)
+
+        // Android cuts off what's too tall. So first what matters most, then as many apps as fit.
+        val scale = context.resources.configuration.fontScale
+        var room = ROOM_DP - TITLE_DP * scale - (if (graph) GRAPH_DP else 0)
+        room -= LINE_DP * scale * ((power?.below?.count { it == '\n' }?.plus(2) ?: 0) + if (line != null) 2 else 0)
+        // With the battery in here too, RAM and swap share a line of text instead of having a meter each.
+        val meters = settings.memory && power == null
+        val memoryLine = settings.memory && power != null && room >= LINE_DP * scale
+        room -= LINE_DP * scale * if (meters) (if (swapTotal > 0) 2.3f else 1.15f) else if (memoryLine) 1f else 0f
+        val apps = (room / (APP_DP * scale)).toInt().coerceIn(if (power == null) 1 else 0, APP_ROWS.size)
+
+        big.setTextViewText(
+            R.id.live_memory,
+            listOfNotNull(
+                context.getString(R.string.mon_ram) + " " + formats.size(used) + " / " + formats.size(total),
+                if (swapTotal > 0) context.getString(R.string.mon_swap) + " " + formats.size(swapUsed) + " / " + formats.size(swapTotal) else null,
+            ).joinToString(DOT),
+        )
+        big.setViewVisibility(R.id.live_memory, if (memoryLine) View.VISIBLE else View.GONE)
+        big.setViewVisibility(R.id.live_ram, if (meters) View.VISIBLE else View.GONE)
+        big.setViewVisibility(R.id.live_swap, if (meters && swapTotal > 0) View.VISIBLE else View.GONE)
+        if (meters) {
             big.setTextViewText(R.id.live_ram_value, formats.size(used) + " / " + formats.size(total))
             big.setImageViewBitmap(R.id.live_ram_meter, meter(ramMeter, if (total > 0) used.toFloat() / total else 0f, look))
             if (swapTotal > 0) {
@@ -140,14 +157,14 @@ internal class LiveNotification(private val context: Context) {
             val shown = named.filter { it.app in slots }.sortedBy { slots.getValue(it.app) }
             val others = FloatArray(s.total.size) { i -> max(0f, s.total[i] - system[i] - shown.sumOf { it.cpu[i].toDouble() }.toFloat()) }
             val layers = listOf(Layer(look.system, system), Layer(look.others, others)) + shown.map { Layer(colorOf(it.app), it.cpu) }
-            val scale = StackView.scaleFor(s.total.maxOrNull() ?: 0f)
-            small.setImageViewBitmap(R.id.live_graph, stack(smallGraph, s, layers, scale, null))
-            big.setImageViewBitmap(R.id.live_graph, stack(bigGraph, s, layers, scale, look))
-            big.setTextViewText(R.id.live_scale, formats.percent(scale, 0))
+            val highest = StackView.scaleFor(s.total.maxOrNull() ?: 0f)
+            small.setImageViewBitmap(R.id.live_graph, stack(smallGraph, s, layers, highest, null))
+            big.setImageViewBitmap(R.id.live_graph, stack(bigGraph, s, layers, highest, look))
+            big.setTextViewText(R.id.live_scale, formats.percent(highest, 0))
             big.setTextViewText(R.id.live_zero, formats.percent(0f, 0))
         }
         APP_ROWS.forEachIndexed { i, row ->
-            val a = top.getOrNull(i)
+            val a = top.getOrNull(i).takeIf { i < apps }
             big.setViewVisibility(row.row, if (a == null) View.GONE else View.VISIBLE)
             if (a == null) return@forEachIndexed
             big.setInt(row.color, "setColorFilter", colorOf(a.app))
@@ -177,6 +194,7 @@ internal class LiveNotification(private val context: Context) {
             .setShowWhen(false)
             .setLocalOnly(true)
             .setCategory(Notification.CATEGORY_STATUS)
+            .setGroup(CHANNEL) // or Android puts it into one bundle with the battery's, folded up
             .setVisibility(Notification.VISIBILITY_SECRET) // which apps you use is nobody's business on the lock screen
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
@@ -228,34 +246,15 @@ internal class LiveNotification(private val context: Context) {
         return p.bitmap
     }
 
-    /**
-     * The status bar only takes the shape of an icon, not its colours. So the digits are cut out of a
-     * badge: bare ones next to the clock look like its seconds.
-     */
     private fun status(s: Snapshot?, ram: Float?, heat: HeatLog.Now): Icon {
         val text = when (settings.status) {
             LiveStatus.CPU -> s?.cpuNow?.roundToInt()?.toString()
             LiveStatus.RAM -> ram?.roundToInt()?.toString()
             LiveStatus.TEMPERATURE -> heat.celsius?.roundToInt()?.let { "$it°" }
+            LiveStatus.LEVEL -> heat.level.takeIf { it >= 0 }?.toString()
             LiveStatus.ICON -> null
         } ?: return Icon.createWithResource(context, R.drawable.ms_monitoring)
-        number.clear()
-        val side = number.bitmap.width.toFloat()
-        paint.color = Color.WHITE
-        number.canvas.drawRoundRect(0f, side * 0.04f, side, side * 0.96f, side * 0.2f, side * 0.2f, paint)
-        val room = side * 0.86f
-        digits.textScaleX = 1f
-        digits.textSize = side * 0.98f // digits are about 0.7 of that
-        val width = digits.measureText(text)
-        if (width > room) digits.textScaleX = room / width
-        // Squeezing has its limits; past them the digits get smaller.
-        if (digits.textScaleX < 0.75f) {
-            digits.textSize *= digits.textScaleX / 0.75f
-            digits.textScaleX = 0.75f
-        }
-        digits.getTextBounds(text, 0, text.length, bounds)
-        number.canvas.drawText(text, side / 2, side / 2 - bounds.exactCenterY(), digits)
-        return Icon.createWithBitmap(number.bitmap)
+        return badge.icon(text, battery = settings.status == LiveStatus.LEVEL)
     }
 
     private class AppRow(val row: Int, val color: Int, val name: Int, val value: Int)
@@ -264,6 +263,13 @@ internal class LiveNotification(private val context: Context) {
         const val CHANNEL = "live"
         private const val DOT = " · "
         private const val NAMES_KEPT_NS = 60_000_000_000L
+
+        // A notification gets 358dp at most; the header and the button take their share of that.
+        private const val ROOM_DP = 240f
+        private const val TITLE_DP = 24f
+        private const val LINE_DP = 20f
+        private const val GRAPH_DP = 88
+        private const val APP_DP = 24f
         private val APP_ROWS = listOf(
             AppRow(R.id.live_app1, R.id.live_app1_color, R.id.live_app1_name, R.id.live_app1_value),
             AppRow(R.id.live_app2, R.id.live_app2_color, R.id.live_app2_name, R.id.live_app2_value),
@@ -280,9 +286,9 @@ internal class LiveNotification(private val context: Context) {
         }
 
         /** Would Android show it? */
-        fun allowed(context: Context): Boolean {
+        fun allowed(context: Context, channel: String = CHANNEL): Boolean {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return false
-            return nm.areNotificationsEnabled() && nm.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+            return nm.areNotificationsEnabled() && nm.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE
         }
     }
 }

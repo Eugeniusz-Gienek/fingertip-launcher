@@ -15,6 +15,8 @@ internal class BatteryReport(
     val charging: Boolean,
     /** Since the last charge; while charging, the time before it. */
     val drain: Drain?,
+    /** False if the record began somewhere along the way. */
+    val wholeDrain: Boolean,
     /** What 100% is in µAh: measured, or as when new. */
     val full: Int,
     /** % per hour during the last week, 0 if there's too little to tell. */
@@ -35,7 +37,7 @@ internal class BatteryReport(
         const val DAYS = 30
 
         /** If neither the phone nor its maker says anything, the numbers only have to add up to 100%. */
-        private const val SOME_BATTERY = 4_000_000
+        const val SOME_BATTERY = 4_000_000
 
         /**
          * [raw]: samples as recorded. [kept]: charges noted earlier. [designMah]: 0 if unknown.
@@ -51,14 +53,10 @@ internal class BatteryReport(
             val capacity = BatteryMath.capacityNow(charges)
             // Some phones carry a number that can't be true (1000 mAh, say). Then better none.
             val design = (designMah * 1000).takeIf { it > 0 && capacity < it * 1.25 } ?: 0
-            val full = when {
-                capacity > 0 -> capacity
-                design > 0 -> design
-                tells -> samples.last().let { if (it.level > 0) (it.charge * 100L / it.level).toInt() else 0 }
-                else -> SOME_BATTERY
-            }
+            val full = BatteryMath.full(samples, capacity, design).takeIf { it > 0 } ?: SOME_BATTERY
 
-            val drain = BatteryMath.sinceCharge(samples)?.let { r ->
+            val stretch = BatteryMath.sinceCharge(samples)
+            val drain = stretch?.let { r ->
                 val part = samples.subList(r.first, r.last + 1)
                 BatteryMath.drain(part, marks(part.first().time, part.last().time))
             }
@@ -74,6 +72,7 @@ internal class BatteryReport(
                 charges = charges,
                 charging = samples.lastOrNull()?.plugged == true,
                 drain = drain,
+                wholeDrain = stretch != null && stretch.first > 0,
                 onRate = rate(usual.on),
                 offRate = rate(usual.off),
                 days = BatteryMath.days(

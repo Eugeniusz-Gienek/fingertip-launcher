@@ -732,6 +732,7 @@ internal class MonitorScreen(
             .setNegativeButton(R.string.back, null)
             .setPositiveButton(R.string.mon_helper_stop) { _, _ ->
                 store.helperViaShizuku = false
+                HelperReminder.stopped(activity)
                 worker.execute { HelperClient.quit() }
             }
             .show()

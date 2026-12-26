@@ -26,6 +26,9 @@ uninstalled.
 The live notification shows the same numbers. It's off until you switch it on, it isn't shown on the
 lock screen and it isn't passed on to watches and the like.
 
+The battery notification shows the battery's current, averages and time left, which are no secret, so it
+does show on the lock screen. It's off until you switch it on, and isn't passed on either.
+
 "What used it" on the battery screen asks Android which app was on the screen when (usage access, off
 until you allow it). The launcher reads that when you open the screen and doesn't write it down. The
 helper can give the launcher this access when you tap the button for it, and it can read Android's own

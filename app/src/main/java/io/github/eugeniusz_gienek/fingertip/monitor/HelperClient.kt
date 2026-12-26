@@ -63,6 +63,10 @@ internal object HelperClient {
 
     fun allowUsage(): Boolean = ask(Protocol.ALLOW_USAGE, {}) { it.readInt() != 0 } ?: false
 
+    /** The name of an app that the launcher itself can't look up. */
+    fun label(packageName: String): String? =
+        ask(Protocol.LABEL, { it.writeString(packageName) }) { it.readString() }?.takeIf { it.isNotBlank() && it != packageName }
+
     fun quit() {
         ask(Protocol.QUIT, {}) { }
     }

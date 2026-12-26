@@ -226,6 +226,54 @@ def front():
     return sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1").strip()
 
 
+def posted(number):
+    """Is that notification of ours up? 1: the live one, 2: the battery's."""
+    return bool(sh(f"dumpsys notification | grep 'NotificationRecord(' | grep 'pkg={PKG} ' | grep ' id={number} '"))
+
+
+def live_on():
+    return posted(1)
+
+
+def notice(number):
+    """Title, text and long text of that notification, from Android's own list. The battery's counts the
+    time in its header, and with something ticking on the screen uiautomator never gets to look at it."""
+    for block in sh("dumpsys notification --noredact").split("NotificationRecord(")[1:]:
+        if f"pkg={PKG} " in block and f" id={number} " in block:
+            def extra(name):
+                m = re.search(r"android\." + name + r"=\w+ \((.*?)\)\n\s+(?:android\.|\})", block, re.S)
+                return m.group(1) if m else ""
+            key = re.search(r"groupKey=(\S+)", block)
+            return extra("title"), extra("text"), extra("bigText"), key.group(1) if key else ""
+    return "", "", "", ""
+
+
+def cost(seconds=60):
+    """What the whole thing takes, in % of one core: the launcher, its helper, and Android showing it."""
+    who = (PKG, "fingertip_helper", "com.android.systemui", "system_server")
+    a = cpu_of(*who)
+    time.sleep(seconds)
+    b = cpu_of(*who)
+    return {n: (b[n] - a[n]) / seconds for n in who}
+
+
+def shade():
+    """Pulls the notifications down and unfolds ours. Returns the texts."""
+    sh("cmd statusbar expand-notifications")
+    time.sleep(2)
+    return screen()
+
+
+def unfold(begins="CPU ", what="Expand"):
+    """Opens the notification with that text in it (or closes it: [what] "Collapse")."""
+    items = screen()
+    ours = next((y for t, _, y in items if t.startswith(begins)), None)
+    arrows = [(abs(y - ours), x, y) for t, x, y in items if t == what] if ours else []
+    if arrows:
+        sh("input tap %d %d" % min(arrows)[1:])
+        time.sleep(2)
+
+
 # ---------------------------------------------------------------- the test
 
 print("== install and make it the home app")
@@ -366,36 +414,6 @@ if want("cost"):
 
 if want("live"):
     print("== the live notification")
-
-
-    def live_on():
-        return bool(sh(f"dumpsys notification | grep 'NotificationRecord(' | grep 'pkg={PKG} '"))
-
-
-    def cost(seconds=60):
-        """What the whole thing takes, in % of one core: the launcher, its helper, and Android showing it."""
-        who = (PKG, "fingertip_helper", "com.android.systemui", "system_server")
-        a = cpu_of(*who)
-        time.sleep(seconds)
-        b = cpu_of(*who)
-        return {n: (b[n] - a[n]) / seconds for n in who}
-
-
-    def shade():
-        """Pulls the notifications down and unfolds ours. Returns the texts."""
-        sh("cmd statusbar expand-notifications")
-        time.sleep(2)
-        return screen()
-
-
-    def unfold():
-        items = screen()
-        ours = next((y for t, _, y in items if t.startswith("CPU ")), None)
-        arrows = [(abs(y - ours), x, y) for t, x, y in items if t == "Expand"] if ours else []
-        if arrows:
-            sh("input tap %d %d" % min(arrows)[1:])
-            time.sleep(2)
-
 
     ok("it's off unless you want it", not live_on())
     browse("still")
@@ -614,6 +632,153 @@ if want("battery"):
         read_all(f"36-battery-{language}-", 3)
     sh(f"cmd locale set-app-locales {PKG} --user 0 --locales en")
     time.sleep(3)
+
+    print("== the battery as a notification")
+    SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "make-battery-record.py")
+
+    def texts_of(items):
+        return [t for t, _, _ in items]
+
+    def close_shade():
+        sh("cmd statusbar collapse")
+        time.sleep(1)
+
+    if posted(1):
+        open_monitor()
+        tap("Live notification")
+        tap("Live notification: on")
+        home()
+    ok("it's off unless you want it", not posted(2))
+    browse("still")
+    time.sleep(25)
+    before = cost()
+    # Emulators have a charge counter that never moves: the made-up record ends exactly there.
+    counter = rows[-1][1]
+    subprocess.run([sys.executable, SEED, f"{args.out}/battery.db", str(counter)], check=True)
+    sh(f"am force-stop {PKG}")
+    adb("push", f"{args.out}/battery.db", "/data/local/tmp/battery.db")
+    sh(f"su 0 sh -c 'rm -f {DATA}/battery.db*; cp /data/local/tmp/battery.db {DATA}/battery.db; "
+       f"chown $(stat -c %U:%G {DATA}) {DATA}/battery.db; restorecon {DATA}/battery.db; rm /data/local/tmp/battery.db'")
+    open_battery()
+    time.sleep(2)
+    tap("Battery notification")
+    ok("the bell opens its settings", tap("Battery notification: off"))
+    time.sleep(1)
+    tap("Allow")
+    ok("it asks for the record first", bool(shows("come from the battery record")))
+    picture("40-note-ask")
+    tap("Start recording")
+    ok("then it's on", bool(shows("Battery notification: on")) and bool(wait_for("it", lambda: posted(2), 10)))
+    ok("without the live one", not posted(1))
+    picture("41-note-settings")
+    browse("still")
+    time.sleep(6)
+    title, text, long, group = notice(2)
+    print("  " + " | ".join((title, text, long.replace("\n", " / "), group)))
+    ok("now and how long it lasts", title.startswith("Now: −") and title.endswith("left)"))
+    ok("the average", text.startswith("Average: −") and "mAh)" in text and "%/h" in text)
+    ok("unfolded: screen on and off too", "Screen on: −" in long and "Screen off: −" in long)
+    sh("cmd statusbar expand-notifications")
+    time.sleep(2)
+    picture("42-note")
+    sh("input swipe 540 1150 540 1500 400")
+    time.sleep(1)
+    picture("43-note-unfolded")
+    sh("cmd uimode night yes")
+    time.sleep(3)
+    picture("44-note-dark")
+    sh("cmd uimode night no")
+    time.sleep(2)
+    close_shade()
+
+    browse("still")
+    time.sleep(25)
+    after = cost()
+    for n in before:
+        print(f"  {n}: {before[n]:.2f}% → {after[n]:.2f}% of one core")
+    extra = sum(after[n] - before[n] for n in before if n != "system_server")
+    ok("it's cheap", extra < 1.5, f"{extra:.2f}% of one core more, all together")
+    sh("input keyevent SLEEP")
+    time.sleep(3)
+    a = cpu_of(PKG)[PKG]
+    time.sleep(20)
+    ok("with the screen off it rests", cpu_of(PKG)[PKG] - a < 3, f"{cpu_of(PKG)[PKG] - a} ticks in 20 s")
+    sh("input keyevent WAKEUP; wm dismiss-keyguard")
+    time.sleep(2)
+
+    print("== next to the live one, and in it")
+    home()
+    open_battery()
+    tap("Battery notification")
+    sh("input keyevent BACK")
+    open_monitor()
+    tap("Live notification")
+    tap("Live notification: off")
+    ok("both are up", bool(wait_for("both", lambda: posted(1) and posted(2), 15)))
+    browse("still")
+    time.sleep(15)
+    sh("cmd statusbar expand-notifications")
+    time.sleep(2)
+    picture("46-both")
+    print("  groups: " + notice(1)[3] + " " + notice(2)[3])
+    ok("not bundled up", "Aggregate" not in notice(2)[3] and notice(1)[3] != notice(2)[3])
+    close_shade()
+
+    def settings():
+        open_monitor()
+        tap("Live notification")
+        tap("Battery notification: on")
+
+    settings()
+    ok("they can be one", tap("Part of the live notification: off") and bool(wait_for("one", lambda: posted(1) and not posted(2), 15)))
+    picture("47-together-settings")
+    for i, folded in enumerate(("CPU and battery", "CPU and memory", "battery")):
+        if i:
+            settings()
+            tap(("CPU and battery", "CPU and memory")[i - 1], exact=False)
+            time.sleep(1)
+        browse("still")
+        time.sleep(7)
+        shade()
+        unfold("Now:" if folded == "battery" else "CPU ", "Collapse")
+        texts = texts_of(screen())
+        print(f"  {folded}: " + " | ".join(texts)[:400])
+        wants = {"CPU and battery": ("CPU ", "Now: −"), "CPU and memory": ("CPU ", "RAM "), "battery": ("Now: −", "Average: −")}[folded]
+        ok(f"folded, it shows: {folded}", all(any(t.startswith(w) for t in texts) for w in wants))
+        picture(f"48-together-{i + 1}")
+        if i == 0:
+            unfold()
+            texts = texts_of(screen())
+            print("  unfolded: " + " | ".join(texts)[:700])
+            ok("unfolded there's everything, and the button", any("Screen off: −" in t for t in texts) and "Switch off" in texts)
+            picture("49-together-unfolded")
+            sh("settings put system font_scale 1.3")
+            time.sleep(8)
+            picture("50-together-large-text")
+            ok("in large type too", bool(wait_for("it", lambda: "Switch off" in texts_of(screen()), 30)))
+            sh("settings put system font_scale 1.0")
+            time.sleep(3)
+        close_shade()
+    shade()
+    unfold("Now:")
+    tap("Switch off")
+    ok("the button switches off both", bool(wait_for("them to go", lambda: not posted(1) and not posted(2), 10)))
+    close_shade()
+    open_battery()
+    tap("Battery notification")
+    tap("Battery notification: off")
+    ok("on again with one tap", bool(wait_for("it", lambda: posted(2), 10)))
+    end_launcher()
+    ok("it's back after the launcher's process ended", bool(wait_for("it", lambda: posted(2), 25)))
+    sh("dumpsys battery set ac 1; dumpsys battery set status 2")
+    ok("on the cable it says +", bool(wait_for("+", lambda: notice(2)[0].startswith("Now: +"), 20)), notice(2)[0])
+    sh("dumpsys battery unplug; dumpsys battery set status 3")
+    sh(f"su 0 am start -n {PKG}/.MainActivity -a {PKG}.BATTERY")
+    ok("tapping it opens the battery screen", bool(shows("Last charge")))
+    home()
+    sh(f"su 0 am startservice -n {PKG}/.monitor.LiveService -a battery_off")
+    ok("its button switches it off", bool(wait_for("it to go", lambda: not posted(2), 10)))
+    print(sh("logcat -d -s FingertipLive | tail -8")[-1500:])
     sh("dumpsys battery reset")
     print(sh("logcat -d -s FingertipBattery FingertipHelper | grep -v beginning | tail -8")[-1500:])
 
@@ -692,6 +857,8 @@ if want("shizuku"):
         time.sleep(5)  # Android writes that down with a delay
 
         print("== after a restart of the phone")
+        sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")  # if the live notification's part didn't get it already
+        had_live = live_on()
         # Or Shizuku tries to start itself over Wi-Fi, and Android's question about that covers the screen.
         sh(f"am force-stop {SHIZUKU}; pm disable-user --user 0 {SHIZUKU}; pkill shizuku_server; settings put global adb_wifi_enabled 0")
         time.sleep(8)  # Android writes that down with a delay
@@ -710,17 +877,25 @@ if want("shizuku"):
             time.sleep(4)
         home()
         ok("the helper is gone, as expected", not helper_pid())
-        ok("the live notification is back", bool(wait_for("it", live_on, 20)))
-        texts = [t for t, _, _ in shade()]
-        ok("and says what it needs", any("need the helper" in t for t in texts), " | ".join(texts)[:300])
-        picture("20-live-no-helper")
-        sh("cmd statusbar collapse")
+        if had_live:
+            ok("the live notification is back", bool(wait_for("it", live_on, 20)))
+            texts = [t for t, _, _ in shade()]
+            ok("and says what it needs", any("need the helper" in t for t in texts), " | ".join(texts)[:300])
+            picture("20-live-no-helper")
+            sh("cmd statusbar collapse")
         open_monitor()
         ok("the screen explains again", bool(shows("need the helper")))
+        home()
+        ok("a few minutes later there's a reminder", bool(wait_for("it", lambda: posted(3), 200)))
+        print("  " + " | ".join(notice(3)[:3]))
+        shade()
+        picture("21-reminder")
+        sh("cmd statusbar collapse")
         sh(f"pm enable {SHIZUKU}")
         start_shizuku()
         home()
         ok("with Shizuku back, the helper comes back by itself", bool(wait_for("the helper", helper_pid, 40)), helper_pid())
+        ok("and the reminder is gone", not posted(3))
 
     print("== adb itself restarts (what switching USB debugging off and on does)")
     print("  " + adb("root"))

@@ -6,6 +6,7 @@ import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.icu.text.NumberFormat
@@ -24,6 +25,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowInsets
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -32,6 +34,7 @@ import io.github.eugeniusz_gienek.fingertip.monitor.Formats
 import io.github.eugeniusz_gienek.fingertip.monitor.HeatLog
 import io.github.eugeniusz_gienek.fingertip.monitor.HelperClient
 import io.github.eugeniusz_gienek.fingertip.monitor.Kit
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveSettings
 import io.github.eugeniusz_gienek.fingertip.monitor.MonitorColors
 import java.time.ZoneId
 import java.util.Locale
@@ -50,6 +53,8 @@ internal class BatteryScreen(
     private val nameOf: (packageName: String) -> String?,
     private val openAppInfo: (packageName: String) -> Unit,
     private val openMonitor: () -> Unit,
+    /** The settings of the battery notification. */
+    private val openNote: () -> Unit,
 ) {
     private val kit = Kit(activity, font)
     private val formats = Formats(activity)
@@ -63,8 +68,12 @@ internal class BatteryScreen(
     private var touching = false
     private var report: BatteryReport? = null
     private var androidHealth: Int? = null
+
+    /** Names of apps that aren't in the launcher's list. */
+    private var otherNames = emptyMap<String, String>()
     private var ticks = 0
 
+    private lateinit var bell: ImageView
     private lateinit var level: TextView
     private lateinit var now: TextView
     private lateinit var remaining: TextView
@@ -133,10 +142,18 @@ internal class BatteryScreen(
             orientation = LinearLayout.VERTICAL
             setPadding(kit.dp(20), kit.dp(12), kit.dp(20), kit.dp(24))
         }
+        bell = ImageView(ctx).apply {
+            setImageResource(R.drawable.ms_notifications)
+            contentDescription = text(R.string.bat_note_title)
+            scaleType = ImageView.ScaleType.CENTER
+            setOnClickListener { openNote() }
+        }
+        showBell()
         page.addView(LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = kit.dp(40)
             addView(kit.label(24f, MonitorColors.INK, text(R.string.bat_title)), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(bell, LinearLayout.LayoutParams(kit.dp(40), kit.dp(40)).apply { marginEnd = kit.dp(8) })
             addView(kit.chip(text(R.string.mon_title), openMonitor))
         })
         level = kit.label(44f, MonitorColors.INK)
@@ -167,6 +184,20 @@ internal class BatteryScreen(
                 insets
             }
         }
+    }
+
+    /** Lit while the battery notification is on. */
+    fun showBell() {
+        if (!::bell.isInitialized) return
+        val on = LiveSettings(activity).batteryOn
+        bell.background = kit.pill(if (on) MonitorColors.PILL_ON else MonitorColors.PILL)
+        bell.setColorFilter(if (on) MonitorColors.BACKGROUND else MonitorColors.INK)
+        bell.isSelected = on
+    }
+
+    /** Something changed that didn't happen in here. */
+    fun reload() {
+        if (isShowing) load()
     }
 
     // ---------------------------------------------------------------- filling in
@@ -201,10 +232,12 @@ internal class BatteryScreen(
         BatteryLog.read(activity) { samples, charges ->
             val r = BatteryReport.make(samples, charges, design, ZoneId.systemDefault()) { from, to -> Battery.usage(activity, from, to) }
             val health = HelperClient.batteryHealth()
+            val names = r.drain?.apps.orEmpty().take(MAX_APPS * 2).associate { it.app to nameElsewhere(it.app) }
             main.post {
                 if (!isShowing || touching) return@post
                 report = r
                 androidHealth = health
+                otherNames = names
                 fill()
                 showNow()
             }
@@ -388,7 +421,7 @@ internal class BatteryScreen(
     private fun drain(r: BatteryReport) {
         val d = r.drain
         val time = d?.let { it.on.ms + it.off.ms } ?: 0
-        section(if (r.charging) R.string.bat_before else R.string.bat_since, if (time < 60_000) "" else formats.duration(time))
+        section(if (r.charging) R.string.bat_before else if (r.wholeDrain) R.string.bat_since else R.string.bat_since_record, if (time < 60_000) "" else formats.duration(time))
         if (d == null || time < 60_000) {
             note(text(R.string.bat_drain_none))
             return
@@ -418,7 +451,7 @@ internal class BatteryScreen(
         for (a in apps) {
             val perHour = if (a.ms > 0) r.percent(a.used) / (a.ms / 3_600_000.0) else 0.0
             val sub = formats.duration(a.ms) + if (a.ms >= 60_000) " · " + text(R.string.bat_per_hour, formats.percent(perHour.toFloat(), 0)) else ""
-            add(kit.row(nameOf(a.app) ?: label(a.app), sub, formats.percent(r.percent(a.used).toFloat(), 1), (a.used / most).toFloat(), MonitorColors.APPS[1]) { openAppInfo(a.app) })
+            add(kit.row(nameOf(a.app) ?: otherNames[a.app] ?: a.app, sub, formats.percent(r.percent(a.used).toFloat(), 1), (a.used / most).toFloat(), MonitorColors.APPS[1]) { openAppInfo(a.app) })
         }
     }
 
@@ -532,12 +565,16 @@ internal class BatteryScreen(
         activity, time, DateUtils.FORMAT_SHOW_TIME or if (DateUtils.isToday(time)) 0 else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH,
     )
 
-    /** For apps that aren't in the launcher's list, like the system's own screens. */
-    private fun label(packageName: String): String = try {
+    /**
+     * For what isn't in the launcher's list, like the photo picker or the system's own screens. Android hides
+     * some of those from other apps; the helper sees them. Failing that, the last word of
+     * "com.google.android.photopicker" says more than its first ones.
+     */
+    private fun nameElsewhere(packageName: String): String = try {
         val pm = activity.packageManager
-        pm.getApplicationLabel(pm.getApplicationInfo(packageName, android.content.pm.PackageManager.ApplicationInfoFlags.of(0))).toString()
-    } catch (e: Exception) {
-        packageName
+        pm.getApplicationLabel(pm.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0))).toString()
+    } catch (e: PackageManager.NameNotFoundException) {
+        HelperClient.label(packageName) ?: packageName.substringAfterLast('.').replaceFirstChar { it.titlecase(locale) }
     }
 
     private companion object {

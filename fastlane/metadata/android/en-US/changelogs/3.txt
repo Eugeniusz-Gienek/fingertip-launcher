@@ -1,11 +1,13 @@
-New: "What's running" as a live notification, on top of the app you suspect
+New: live notification, on top of the app you suspect
 - CPU graph, busiest apps, RAM, swap, battery: you choose
 - CPU load as a number in the status bar
-- Off by default, the bell in "What's running" switches it on
 
 New: a battery screen
 - Health, measured from your own charges
 - What drains it, screen on and off, per app
 - The last charge: power, mAh, warmth, wear
 - Day by day for 30 days
-- Nothing is recorded until you start it
+
+New: battery notification with current, averages and time left, on its own or in the live one
+
+New: a reminder to start the helper after a restart
