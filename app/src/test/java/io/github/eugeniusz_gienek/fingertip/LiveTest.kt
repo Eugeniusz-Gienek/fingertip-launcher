@@ -123,6 +123,12 @@ class LiveTest {
     }
 
     @Test
+    fun chargingHasAPlus() {
+        val n = LiveNotification(app).build(snapshot, null, HeatLog.Now(celsius = 30f, watts = 18.0, charging = true, throttling = 0))
+        assertTrue(big(n)[0], big(n)[0].contains("+18"))
+    }
+
+    @Test
     fun saysSoWhenHeatSlowsThePhone() {
         val hot = HeatLog.Now(celsius = 44f, watts = 7.0, charging = false, throttling = 3)
         assertTrue(app.getString(R.string.mon_heat_severe) in big(LiveNotification(app).build(snapshot, null, hot)))

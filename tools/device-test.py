@@ -409,7 +409,9 @@ picture("17-status-bar", top=150)
 texts = [t for t, _, _ in shade()]
 print("  " + " | ".join(texts))
 picture("17-live-small")
-ok("it blames the app that's on the screen", any(re.match(r"CPU \d+% · " + BURNER_NAME + r" \d+%", t) for t in texts))
+# Android unfolds it by itself if it's the first one: then the app has a row of its own.
+ok("it blames the app that's on the screen", any(re.match(r"CPU \d+% · " + BURNER_NAME + r" \d+%", t) for t in texts)
+   or next((t for t in texts[texts.index("CPU, last 5 minutes"):][1:] if not re.match(r"[\d.]+%", t)), "") == BURNER_NAME)
 unfold()
 texts = [t for t, _, _ in screen()]
 print("  " + " | ".join(texts))
@@ -438,10 +440,12 @@ time.sleep(2)
 home()
 
 if int(sh("getprop ro.build.version.sdk")) >= 34:
-    shade()
-    y = next((y for t, _, y in screen() if t.startswith("CPU ")), 0)
-    sh(f"input swipe 300 {y} 1070 {y} 200")
-    time.sleep(3)
+    for speed in (200, 350, 120):
+        shade()
+        y = next((y for t, _, y in screen() if t.startswith("CPU ")), 0)
+        sh(f"input swipe 250 {y} 1075 {y} {speed}")
+        if wait_for("it to go", lambda: not live_on(), 6):
+            break
     ok("swiped away it's off", not live_on())
     sh("cmd statusbar collapse")
     open_monitor()

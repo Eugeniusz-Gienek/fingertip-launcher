@@ -12,6 +12,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -46,7 +48,7 @@ internal class LiveNotification(private val context: Context) {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val digits = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
     }
@@ -65,7 +67,7 @@ internal class LiveNotification(private val context: Context) {
         fun clear() = bitmap.eraseColor(Color.TRANSPARENT)
     }
 
-    private val smallGraph by lazy { Picture(density, 96, 34) }
+    private val smallGraph by lazy { Picture(density, 84, 34) }
     private val bigGraph by lazy { Picture(density, 280, 76) }
     private val ramMeter by lazy { Picture(density, 160, 12) }
     private val swapMeter by lazy { Picture(density, 160, 12) }
@@ -86,10 +88,9 @@ internal class LiveNotification(private val context: Context) {
         fun colorOf(app: Int) = slots[app]?.let { MonitorColors.APPS[it] } ?: look.system
 
         val cpu = s?.let { context.getString(R.string.mon_cpu) + " " + formats.percent(it.cpuNow, 0) }
-        val ram = context.getString(R.string.mon_ram) + " " + formats.size(used) + " / " + formats.size(total)
         val swap = if (swapTotal > 0) context.getString(R.string.mon_swap) + " " + formats.size(swapUsed) else null
         val temperature = heat.celsius?.let(formats::celsius)
-        val power = heat.watts?.let { formats.measure(it, MeasureUnit.WATT, 1) }
+        val power = heat.watts?.let { (if (heat.charging) "+" else "") + formats.measure(it, MeasureUnit.WATT, 1) }
         val battery = if (settings.battery) listOfNotNull(temperature, power) else emptyList()
         val slowed = when {
             !settings.battery -> null
@@ -103,13 +104,15 @@ internal class LiveNotification(private val context: Context) {
         // ---- collapsed: the headline, one line with the rest, a tiny graph
         val small = RemoteViews(context.packageName, R.layout.live_small)
         val first = top.firstOrNull()?.let { name(it) + " " + formats.percent(it.cpuNow, 0) }
-        val rest = (if (settings.memory) listOfNotNull(ram, swap) else emptyList()) + battery
+        // One line and not much room: how much there is altogether is in the big version.
+        val brief = context.getString(R.string.mon_ram) + " " + formats.size(used)
+        val rest = listOfNotNull(if (settings.memory) brief else null) + battery + listOfNotNull(if (settings.memory) swap else null)
         if (cpu != null) {
             small.setTextViewText(R.id.live_title, listOfNotNull(cpu, first).joinToString(DOT))
             small.setTextViewText(R.id.live_line, rest.joinToString(DOT))
             small.setViewVisibility(R.id.live_line, if (rest.isEmpty()) View.GONE else View.VISIBLE)
         } else {
-            small.setTextViewText(R.id.live_title, rest.ifEmpty { listOf(ram) }.joinToString(DOT))
+            small.setTextViewText(R.id.live_title, rest.ifEmpty { listOf(brief) }.joinToString(DOT))
             small.setTextViewText(R.id.live_line, hint)
         }
         val graph = s != null && settings.graph
@@ -223,7 +226,10 @@ internal class LiveNotification(private val context: Context) {
         return p.bitmap
     }
 
-    /** The status bar only takes the shape of an icon, so the number is as big as the space allows. */
+    /**
+     * The status bar only takes the shape of an icon, not its colours. So the digits are cut out of a
+     * badge: bare ones next to the clock look like its seconds.
+     */
     private fun status(s: Snapshot?, ram: Float?, heat: HeatLog.Now): Icon {
         val text = when (settings.status) {
             LiveStatus.CPU -> s?.cpuNow?.roundToInt()?.toString()
@@ -233,10 +239,13 @@ internal class LiveNotification(private val context: Context) {
         } ?: return Icon.createWithResource(context, R.drawable.ms_monitoring)
         number.clear()
         val side = number.bitmap.width.toFloat()
+        paint.color = Color.WHITE
+        number.canvas.drawRoundRect(0f, side * 0.04f, side, side * 0.96f, side * 0.2f, side * 0.2f, paint)
+        val room = side * 0.86f
         digits.textScaleX = 1f
-        digits.textSize = side * 1.2f // capitals are about 0.7 of that
+        digits.textSize = side * 0.98f // digits are about 0.7 of that
         val width = digits.measureText(text)
-        if (width > side) digits.textScaleX = side / width
+        if (width > room) digits.textScaleX = room / width
         // Squeezing has its limits; past them the digits get smaller.
         if (digits.textScaleX < 0.75f) {
             digits.textSize *= digits.textScaleX / 0.75f

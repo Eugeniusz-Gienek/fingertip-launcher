@@ -69,6 +69,7 @@ empty space → What's running (it's also a launcher action, so a gesture or the
 - Apps sorted by CPU (5 minutes or right now) or by RAM and swap
 - Foreground and background services with how long they've been running
 - Tap an app for its processes, and to stop it
+- The same as a live notification on top of any app, if you want it (see below)
 
 Without any setup you get the totals: RAM, swap, battery temperature. Android doesn't let a normal app
 see what the other apps use, but it lets adb, so everything per app needs a helper: a small part of
@@ -95,6 +96,20 @@ version, and when you uninstall the launcher it ends too. It keeps the 5 minutes
 writes nothing down, never goes online and talks to nobody but the launcher. Tap "Helper" at the top of
 the screen to stop it.
 
+### Live notification
+
+Opening "What's running" sends the app you suspect to the background, and there it often behaves. So
+all of this also comes as a notification you can pull down over the app: the CPU graph, the 3 busiest
+apps, RAM and swap, battery temperature and power. The CPU load sits in the status bar as a number,
+visible without pulling anything down (or RAM, or battery temperature, or just an icon).
+
+Off by default. The bell at the top of "What's running" switches it on, and there you choose what's in
+it and how often it refreshes (every 5 seconds unless you change it). Tap the notification to get to
+"What's running", swipe it away to switch it off (Android 14+). With the screen off it does nothing at
+all, and it's not shown on the lock screen.
+
+### Good to know
+
 Percentages are of the whole phone, so 100% means all cores busy. RAM is what belongs to the app
 alone, without shared libraries and graphics memory.
 
@@ -107,7 +122,8 @@ alone, without shared libraries and graphics memory.
   Android 14+ shows an app the current wallpaper only with both (the docs mention only the
   first one, the phone checks both). Both are off until you allow them, photo access is handed
   back right after the copy and the launcher reminds you to switch All files access off again
-
+- `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SPECIAL_USE`: only for the live
+  notification. Android asks you when you switch it on, and nothing runs while it's off
 - `moe.shizuku.manager.permission.API_V23`: to talk to Shizuku, if you use it for "What's running". It
   does nothing until you allow the launcher in Shizuku
 
