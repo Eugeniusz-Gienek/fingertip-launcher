@@ -186,9 +186,8 @@ internal class BatteryScreen(
         ).joinToString(" · ")
 
         val r = report
-        val hours = { rate: Double -> if (rate > 0) (percent / rate * 3_600_000).toLong() else 0 }
-        val on = hours(r?.onRate ?: 0.0)
-        val off = hours(r?.offRate ?: 0.0)
+        val on = lasts(percent, r?.onRate ?: 0.0)
+        val off = lasts(percent, r?.offRate ?: 0.0)
         remaining.text = when {
             heat.charging || on == 0L -> ""
             off == 0L -> text(R.string.bat_left_on, formats.duration(on))
@@ -196,6 +195,9 @@ internal class BatteryScreen(
         }
         remaining.visibility = if (remaining.text.isEmpty()) View.GONE else View.VISIBLE
     }
+
+    /** ms until empty, in steps of ten minutes: more exact would be made up. 0 if unknown. */
+    private fun lasts(percent: Int, rate: Double): Long = if (rate <= 0) 0 else (percent / rate * 6).roundToInt().coerceAtLeast(1) * 600_000L
 
     private fun load() {
         val design = Battery.design(activity)

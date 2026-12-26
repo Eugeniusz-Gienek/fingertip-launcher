@@ -39,7 +39,9 @@ internal class Formats(private val context: Context) {
             seconds < 86_400 -> listOf(Measure(seconds / 3600, MeasureUnit.HOUR), Measure(seconds % 3600 / 60, MeasureUnit.MINUTE))
             else -> listOf(Measure(seconds / 86_400, MeasureUnit.DAY), Measure(seconds % 86_400 / 3600, MeasureUnit.HOUR))
         }
-        return MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT).formatMeasures(*parts.toTypedArray())
+        // "3 hr" rather than "3 hr, 0 min"
+        val told = parts.filterIndexed { i, m -> i == 0 || m.number.toLong() != 0L }
+        return MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT).formatMeasures(*told.toTypedArray())
     }
 
     fun ago(ms: Long): String = context.getString(R.string.mon_ago, duration(ms))

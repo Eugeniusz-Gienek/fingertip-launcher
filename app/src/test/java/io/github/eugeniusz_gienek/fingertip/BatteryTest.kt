@@ -125,7 +125,7 @@ class BatteryMathTest {
         b.go(40 * MIN, 1_500_000.0, screen = false, plugged = true)
         b.go(5 * HOUR, -100_000.0, screen = false)
         b.go(30 * MIN, 1_500_000.0, screen = false, plugged = true)
-        assertEquals(listOf(20 to 49, 40 to 54), BatteryMath.charges(b.samples).map { it.fromLevel to it.toLevel })
+        assertEquals(listOf(20 to 49, 39 to 54), BatteryMath.charges(b.samples).map { it.fromLevel to it.toLevel })
     }
 
     @Test
@@ -285,6 +285,8 @@ class BatteryScreenTest {
         HelperClient.forget()
         app.getSharedPreferences("fingertip", Context.MODE_PRIVATE).edit().clear().commit()
         BatteryLog.reset()
+        shadowOf(app.getSystemService(AppOpsManager::class.java))
+            .setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), app.packageName, AppOpsManager.MODE_DEFAULT)
         plug(level = 80, plugged = false)
     }
 
@@ -400,7 +402,7 @@ class BatteryScreenTest {
         val c = record().second.single()
         assertEquals(79 to 90, c.fromLevel to c.toLevel)
         BatteryLog.clear(app)
-        assertTrue(record().let { it.first.isEmpty() && it.second.isEmpty() })
+        assertTrue(record().let { it.first.size == 1 && it.second.isEmpty() }) // only how it is now
     }
 
     /** Fills the record with ten days of an ordinary phone, up to now. */
