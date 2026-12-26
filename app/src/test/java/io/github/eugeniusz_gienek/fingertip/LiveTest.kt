@@ -1,0 +1,283 @@
+package io.github.eugeniusz_gienek.fingertip
+
+import android.Manifest
+import android.app.AlertDialog
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.os.Looper
+import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.RemoteViews
+import android.widget.TextView
+import io.github.eugeniusz_gienek.fingertip.monitor.AppState
+import io.github.eugeniusz_gienek.fingertip.monitor.AppUsage
+import io.github.eugeniusz_gienek.fingertip.monitor.HeatLog
+import io.github.eugeniusz_gienek.fingertip.monitor.HelperClient
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveNotification
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveService
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveSettings
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveStatus
+import io.github.eugeniusz_gienek.fingertip.monitor.ProcFs
+import io.github.eugeniusz_gienek.fingertip.monitor.Recorder
+import io.github.eugeniusz_gienek.fingertip.monitor.Series
+import io.github.eugeniusz_gienek.fingertip.monitor.Snapshot
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowDialog
+import java.time.Duration
+
+/** The live notification: what's in it, switching it on and off, and Android's permission for it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class LiveTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+    private val manager get() = app.getSystemService(NotificationManager::class.java)
+
+    @Before
+    fun fresh() {
+        HelperClient.onChange = null
+        HelperClient.forget()
+        app.getSharedPreferences("fingertip", Context.MODE_PRIVATE).edit().clear().commit()
+        LiveNotification.createChannel(app)
+    }
+
+    private fun usage(app: Int, pkg: String?, label: String, cpu: Float) = AppUsage(app, pkg, label, cpu, cpu, 0, 0, AppState.BACKGROUND, 0, false)
+
+    private val snapshot = Snapshot(
+        cores = 8, cpuNow = 54.2f, memoryTotal = 11_000_000, memoryAvailable = 3_000_000, swapTotal = 4_000_000, swapFree = 2_500_000,
+        apps = listOf(usage(10101, "com.game", "The game", 40f), usage(Recorder.SYSTEM, null, "", 8f), usage(1010102, "com.work", "Work", 3f)),
+        sliceStarts = longArrayOf(60_000, 5_000), sliceEnds = longArrayOf(5_000, 0), total = floatArrayOf(20f, 54f),
+        series = listOf(Series(Recorder.SYSTEM, floatArrayOf(5f, 8f)), Series(10101, floatArrayOf(10f, 40f)), Series(1010102, floatArrayOf(1f, 3f))),
+        temperature = FloatArray(2),
+    )
+    private val heat = HeatLog.Now(celsius = 38.6f, watts = 6.24, charging = false, throttling = 0)
+    private val memory = ProcFs.MemInfo(11_000_000, 3_000_000, 4_000_000, 2_500_000)
+
+    /** Everything readable in one of the notification's two views. */
+    private fun texts(views: RemoteViews): List<String> {
+        val out = mutableListOf<String>()
+        fun walk(v: View) {
+            if (v.visibility != View.VISIBLE) return
+            if (v is TextView) out += v.text.toString()
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(views.apply(app, FrameLayout(app)))
+        return out
+    }
+
+    @Suppress("DEPRECATION")
+    private fun small(n: Notification) = texts(n.contentView)
+
+    @Suppress("DEPRECATION")
+    private fun big(n: Notification) = texts(n.bigContentView)
+
+    @Test
+    fun showsWhatIsSwitchedOn() {
+        val live = LiveNotification(app)
+        val n = live.build(snapshot, null, heat)
+        assertEquals("CPU 54% · The game 40%", small(n)[0])
+        assertTrue(small(n)[1], small(n)[1].startsWith("RAM ") && "Swap" in small(n)[1] && "38.6" in small(n)[1] && "6.2" in small(n)[1])
+        val all = big(n)
+        assertTrue(all.toString(), all[0].startsWith("CPU 54% · 38.6"))
+        for (s in listOf("RAM", "Swap", "60%", "0%", "The game", "40%", app.getString(R.string.mon_system), "8%", "Work (10)", "3%")) assertTrue("$s in $all", s in all)
+
+        LiveSettings(app).apply {
+            memory = false
+            apps = false
+            graph = false
+            battery = false
+        }
+        val bare = live.build(snapshot, null, heat)
+        assertEquals(listOf("CPU 54%"), small(bare))
+        assertEquals(listOf("CPU 54%"), big(bare))
+    }
+
+    @Test
+    fun withoutTheHelperItSaysWhatToDo() {
+        val n = LiveNotification(app).build(null, memory, heat)
+        assertTrue(small(n)[0].startsWith("RAM "))
+        assertEquals(app.getString(R.string.live_need_helper), small(n)[1])
+        assertTrue(app.getString(R.string.live_need_helper) in big(n))
+        assertTrue("RAM" in big(n))
+        // Tapping it opens "What's running", where the helper is started.
+        val target = shadowOf(n.contentIntent).savedIntent
+        assertEquals(MainActivity.ACTION_MONITOR, target.action)
+        assertTrue(shadowOf(n.contentIntent).isActivity)
+    }
+
+    @Test
+    fun saysSoWhenHeatSlowsThePhone() {
+        val hot = HeatLog.Now(celsius = 44f, watts = 7.0, charging = false, throttling = 3)
+        assertTrue(app.getString(R.string.mon_heat_severe) in big(LiveNotification(app).build(snapshot, null, hot)))
+    }
+
+    @Test
+    fun everyStatusBarChoiceGivesAnIcon() {
+        val live = LiveNotification(app)
+        for (status in LiveStatus.entries) for (s in listOf(snapshot, null)) {
+            LiveSettings(app).status = status
+            assertNotNull(live.build(s, memory, heat).smallIcon)
+            assertNotNull(live.build(s, memory, HeatLog.Now(null, null, false, 0)).smallIcon)
+        }
+    }
+
+    @Test
+    fun settingsTravelWithTheSetupFile() {
+        val live = LiveSettings(app)
+        live.on = true
+        live.apps = false
+        live.status = LiveStatus.TEMPERATURE
+        live.seconds = 10
+        val json = Store(app).toJson()
+        app.getSharedPreferences("fingertip", Context.MODE_PRIVATE).edit().clear().commit()
+        Store(app).loadJson(json)
+        assertFalse(live.on) // that one takes your permission, so it stays with the phone
+        assertFalse(live.apps)
+        assertTrue(live.graph)
+        assertEquals(LiveStatus.TEMPERATURE, live.status)
+        assertEquals(10, live.seconds)
+    }
+
+    // ---------------------------------------------------------------- the service
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun waitFor(what: String, done: () -> Boolean) {
+        val end = System.currentTimeMillis() + 20_000
+        while (!done()) {
+            check(System.currentTimeMillis() < end) { "timed out waiting for $what" }
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+            Thread.sleep(10)
+        }
+    }
+
+    @Test
+    fun runsOnlyWhileTheScreenIsOn() {
+        LiveSettings(app).on = true
+        val controller = Robolectric.buildService(LiveService::class.java).create().startCommand(0, 1)
+        val service = shadowOf(controller.get())
+        assertNotNull(service.lastForegroundNotification)
+        fun posted() = shadowOf(manager).allNotifications.size
+        waitFor("the first update") { posted() == 1 }
+        manager.cancelAll()
+
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle()
+        Thread.sleep(200)
+        manager.cancelAll()
+        repeat(20) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+            Thread.sleep(5)
+        }
+        assertEquals(0, posted())
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+        waitFor("the next update") { posted() == 1 }
+
+        // Swiped away means off.
+        controller.withIntent(Intent(app, LiveService::class.java).setAction(LiveService.ACTION_SWIPED)).startCommand(0, 2)
+        idle()
+        assertFalse(LiveSettings(app).on)
+        assertTrue(service.isStoppedBySelf)
+        controller.destroy()
+        waitFor("it to go") { posted() == 0 }
+    }
+
+    // ---------------------------------------------------------------- switching it on
+
+    private fun latest(): AlertDialog = ShadowAlertDialog.getLatestAlertDialog()
+
+    private fun choose(d: AlertDialog, text: String) {
+        val a = d.listView.adapter
+        val i = (0 until a.count).first { a.getItem(it).toString() == text }
+        shadowOf(d).clickOnItem(i)
+        idle()
+    }
+
+    private fun item(on: Boolean) = app.getString(R.string.live_item, app.getString(if (on) R.string.state_on else R.string.state_off))
+
+    @Test
+    fun asksAndroidFirstAndHelpsWhenBlocked() {
+        shadowOf(manager).setNotificationsEnabled(false)
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        idle()
+        activity.showLive(null)
+        idle()
+        choose(latest(), item(on = false))
+        assertFalse(LiveSettings(app).on)
+        assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), shadowOf(activity).lastRequestedPermission.requestedPermissions.toList())
+
+        activity.onRequestPermissionsResult(shadowOf(activity).lastRequestedPermission.requestCode, arrayOf(Manifest.permission.POST_NOTIFICATIONS), intArrayOf(-1))
+        idle()
+        assertEquals(app.getString(R.string.live_blocked), shadowOf(latest()).message.toString())
+        latest().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, shadowOf(activity).nextStartedActivity.action)
+
+        // Allowed there; back in the launcher it's on, without another tap.
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        shadowOf(manager).setNotificationsEnabled(true)
+        controller.pause().resume()
+        idle()
+        assertTrue(LiveSettings(app).on)
+        assertEquals(LiveService::class.java.name, shadowOf(activity).nextStartedService.component?.className)
+        choose(latest(), item(on = true))
+        assertFalse(LiveSettings(app).on)
+        assertEquals(LiveService::class.java.name, shadowOf(activity).nextStoppedService.component?.className)
+    }
+
+    @Test
+    fun itsPartsAreSwitchesInTheMenu() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        idle()
+        activity.showLauncherSettings()
+        idle()
+        choose(latest(), item(on = false)) // opens its page
+        assertEquals(app.getString(R.string.live_title), shadowOf(latest()).title.toString())
+        val live = LiveSettings(app)
+        choose(latest(), app.getString(R.string.live_graph, app.getString(R.string.state_on)))
+        assertFalse(live.graph)
+        choose(latest(), app.getString(R.string.live_status, app.getString(R.string.live_status_cpu)))
+        assertEquals(LiveStatus.RAM, live.status)
+        val now = (0 until latest().listView.adapter.count).map { latest().listView.adapter.getItem(it).toString() }.last()
+        choose(latest(), now)
+        assertEquals(10, live.seconds)
+        assertEquals(null, shadowOf(activity).nextStartedService) // still off: nothing runs
+    }
+
+    @Test
+    fun tappingItOpensTheScreen() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        idle()
+        controller.newIntent(Intent(MainActivity.ACTION_MONITOR))
+        idle()
+        val screen = ShadowDialog.getLatestDialog()
+        assertTrue(screen.isShowing)
+        // Once more while it's open: it stays.
+        controller.newIntent(Intent(MainActivity.ACTION_MONITOR))
+        idle()
+        assertTrue(screen.isShowing)
+        // The Home button still closes it.
+        controller.newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        idle()
+        assertFalse(screen.isShowing)
+    }
+}

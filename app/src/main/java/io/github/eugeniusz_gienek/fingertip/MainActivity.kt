@@ -67,8 +67,13 @@ import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import io.github.eugeniusz_gienek.fingertip.monitor.Formats
 import io.github.eugeniusz_gienek.fingertip.monitor.HeatLog
 import io.github.eugeniusz_gienek.fingertip.monitor.HelperStarter
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveNotification
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveService
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveSettings
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveStatus
 import io.github.eugeniusz_gienek.fingertip.monitor.MonitorScreen
 import org.json.JSONObject
 import java.io.File
@@ -172,6 +177,9 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val lockPlugin by lazy { LockPlugin(this) }
     private var monitor: MonitorScreen? = null
+    private val live by lazy { LiveSettings(this) }
+    private var liveBack: (() -> Unit)? = null
+    private var livePending = false
 
     private val closeDrawerOnBack = OnBackInvokedCallback { closeDrawer(animate = true) }
     private val alarmChanged = object : BroadcastReceiver() {
@@ -223,19 +231,23 @@ class MainActivity : Activity() {
             addAction(Intent.ACTION_DATE_CHANGED)
         }
         registerReceiver(alarmChanged, alarmEvents, RECEIVER_NOT_EXPORTED)
+
+        if (intent?.action == ACTION_MONITOR) mainHandler.post { if (!isDestroyed) showMonitor() }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Home pressed while we're already in front: back to a clean home screen.
         dialog?.dismiss()
-        if (monitor?.awaited != true) monitor?.dismiss()
+        val toMonitor = intent.action == ACTION_MONITOR
+        if (!toMonitor && monitor?.awaited != true) monitor?.dismiss()
         editor?.apply {
             setOnDismissListener(null)
             dismiss()
         }
         editor = null
-        if (drawerOpen) closeDrawer(animate = true)
+        if (drawerOpen) closeDrawer(animate = !toMonitor)
+        if (toMonitor) showMonitor()
     }
 
     override fun onResume() {
@@ -246,6 +258,14 @@ class MainActivity : Activity() {
             rescuePending = false
             if (hasAllFilesAccess()) continueRescue() else problem(getString(R.string.wp_rescue_still_off), R.string.open_settings, ::continueRescue)
         }
+        // Back from Android's notification settings.
+        if (livePending) {
+            livePending = false
+            if (LiveNotification.allowed(this)) {
+                switchLive(true)
+                showLive(liveBack)
+            }
+        }
     }
 
     override fun onStart() {
@@ -253,6 +273,10 @@ class MainActivity : Activity() {
         // "07:00" vs "Thu 07:00" depends on how far away the alarm is, so refresh on every return.
         updateNextAlarm()
         monitor?.setVisible(true)
+        // After a restart of the phone or an update it needs a new start; if it's running, this does no harm.
+        if (live.on) {
+            if (LiveNotification.allowed(this)) LiveService.start(this) else live.on = false
+        }
     }
 
     override fun onStop() {
@@ -866,8 +890,75 @@ class MainActivity : Activity() {
                 repo.apps.firstOrNull { it.component.packageName == packageName && it.user == user }?.let(::displayLabel)
             },
             openAppInfo = ::openAppInfo,
+            openLive = { showLive(null) },
         ).also { monitor = it }
         screen.show()
+    }
+
+    // ---------------------------------------------------------------- the live notification
+
+    /** Its settings, reached from "What's running" (then there's no menu to go [back] to) or from the launcher's own. */
+    internal fun showLive(back: (() -> Unit)?) {
+        liveBack = back
+        fun toggle(label: Int, on: Boolean, glyph: Int, set: (Boolean) -> Unit) = MenuItem(getString(label, onOff(on)), glyph = glyph) {
+            set(!on)
+            liveChanged()
+        }
+        val formats = Formats(this)
+        showMenu(
+            getString(R.string.live_title),
+            listOf(
+                MenuItem(getString(R.string.live_item, onOff(live.on)), glyph = R.drawable.ms_notifications) {
+                    if (switchLive(!live.on)) showLive(back)
+                },
+                toggle(R.string.live_graph, live.graph, R.drawable.ms_monitoring) { live.graph = it },
+                toggle(R.string.live_apps, live.apps, R.drawable.ms_apps) { live.apps = it },
+                toggle(R.string.live_memory, live.memory, R.drawable.ms_memory) { live.memory = it },
+                toggle(R.string.live_battery, live.battery, R.drawable.ms_device_thermostat) { live.battery = it },
+                MenuItem(getString(R.string.live_status, getString(statusName(live.status))), glyph = R.drawable.ms_speed) {
+                    live.status = LiveStatus.entries[(live.status.ordinal + 1) % LiveStatus.entries.size]
+                    liveChanged()
+                },
+                MenuItem(getString(R.string.live_refresh, formats.duration(live.seconds * 1000L)), glyph = R.drawable.ms_schedule) {
+                    live.seconds = LiveSettings.INTERVALS.let { it[(it.indexOf(live.seconds) + 1) % it.size] }
+                    liveChanged()
+                },
+            ),
+            back = back,
+        )
+    }
+
+    private fun statusName(status: LiveStatus): Int = when (status) {
+        LiveStatus.CPU -> R.string.live_status_cpu
+        LiveStatus.RAM -> R.string.live_status_ram
+        LiveStatus.TEMPERATURE -> R.string.mon_battery_temp
+        LiveStatus.ICON -> R.string.live_status_icon
+    }
+
+    private fun liveChanged() {
+        if (live.on) LiveService.start(this)
+        showLive(liveBack)
+    }
+
+    /** False if Android has to be asked first; it goes on from there. */
+    private fun switchLive(on: Boolean): Boolean {
+        if (on && !LiveNotification.allowed(this)) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_PERM_NOTIFY)
+            } else {
+                notificationsBlocked()
+            }
+            return false
+        }
+        live.on = on
+        if (on) LiveService.start(this) else LiveService.stop(this)
+        monitor?.showBell()
+        return true
+    }
+
+    private fun notificationsBlocked() = problem(getString(R.string.live_blocked), R.string.open_settings) {
+        livePending = true
+        startSafely(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
     }
 
     private fun openAppInfo(packageName: String, uid: Int) {
@@ -1463,6 +1554,7 @@ class MainActivity : Activity() {
                     showLauncherSettings()
                 },
                 MenuItem(getString(R.string.gestures), glyph = R.drawable.ms_swipe) { showGestures() },
+                MenuItem(getString(R.string.live_item, onOff(live.on)), glyph = R.drawable.ms_notifications) { showLive(::showLauncherSettings) },
                 MenuItem(getString(R.string.setting_hidden, visibleKeys(store.hidden).size.toString()), glyph = R.drawable.ms_visibility_off) { showHiddenApps() },
                 MenuItem(getString(R.string.export_setup), glyph = R.drawable.ms_file_export) { pickExport() },
                 MenuItem(getString(R.string.import_setup), glyph = R.drawable.ms_file_open) { pickImport() },
@@ -2726,6 +2818,15 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_PERM_NOTIFY) {
+            if (LiveNotification.allowed(this)) {
+                switchLive(true)
+                showLive(liveBack)
+            } else {
+                notificationsBlocked()
+            }
+            return
+        }
         if (requestCode != REQ_PERM_PHOTOS) return
         if (hasPhotoAccess()) doRescue() else problem(getString(R.string.wp_photos_denied), R.string.open_settings) {
             // Android asks only so many times, its settings always work. Coming back continues from there.
@@ -3098,13 +3199,17 @@ class MainActivity : Activity() {
         }
     }
 
-    private companion object {
+    companion object {
+        /** From the live notification: straight to "What's running". */
+        const val ACTION_MONITOR = "io.github.eugeniusz_gienek.fingertip.MONITOR"
+
         const val REQ_WALLPAPER = 1
         const val REQ_EXPORT = 2
         const val REQ_IMPORT = 3
         const val REQ_ICON = 4
         const val REQ_WALLPAPER_ADD = 5
         const val REQ_PERM_PHOTOS = 6
+        const val REQ_PERM_NOTIFY = 7
         const val STRIP_WIDTH_DP = 28
         const val DOCK_PAD_DP = 10
         const val MIN_APPS_FOR_STRIP = 15

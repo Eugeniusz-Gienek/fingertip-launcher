@@ -48,6 +48,9 @@ internal object HelperClient {
 
     fun snapshot(): Snapshot? = ask(Protocol.SNAPSHOT, {}) { Snapshot.read(it) }
 
+    /** The small version for the live notification. */
+    fun live(): Snapshot? = ask(Protocol.LIVE, {}) { Snapshot.read(it) }
+
     fun services(): List<ServiceUsage>? = ask(Protocol.SERVICES, {}) { p -> List(p.readInt()) { ServiceUsage.read(p) } }
 
     fun processes(app: Int): List<ProcessUsage>? = ask(Protocol.PROCESSES, { it.writeInt(app) }) { p -> List(p.readInt()) { ProcessUsage.read(p) } }

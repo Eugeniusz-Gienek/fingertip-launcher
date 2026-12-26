@@ -223,6 +223,37 @@ class MonitorTest {
     }
 
     @Test
+    fun latelyIsTheLastFewSeconds() {
+        val fake = FakeProc()
+        var time = 0L
+        val r = Recorder(ProcFs(fake.root), cores = 1, clock = { time })
+        fake.process(10, 10001, "com.a", 0)
+        r.sample()
+        time += 2000 // nothing on record yet: what there is so far
+        fake.process(10, 10001, "com.a", 100)
+        fake.cpu(100, 100)
+        r.sample()
+        assertEquals(50f, r.lately().second[10001]!!, 0.01f)
+        repeat(4) { // busy for a while...
+            time += 5000
+            fake.process(10, 10001, "com.a", 600L + it * 500)
+            fake.cpu(500, 0)
+            r.sample()
+        }
+        time += 1000 // ...and quiet for a second: not gone yet, but on its way
+        fake.cpu(0, 100)
+        r.sample()
+        assertEquals(500f / 6, r.lately().first, 0.01f)
+        repeat(2) {
+            time += 5000
+            fake.cpu(0, 500)
+            r.sample()
+        }
+        assertEquals(0f, r.lately().first, 0.01f)
+        assertEquals(0f, r.lately().second[10001] ?: 0f, 0.01f)
+    }
+
+    @Test
     fun sleepingPhonesDontLookBusy() {
         val fake = FakeProc()
         var time = 0L
@@ -347,7 +378,7 @@ class MonitorTest {
             data.enforceInterface(Protocol.DESCRIPTOR)
             reply!!.writeNoException()
             when (code) {
-                Protocol.SNAPSHOT -> sampleSnapshot().write(reply)
+                Protocol.SNAPSHOT, Protocol.LIVE -> sampleSnapshot().write(reply)
                 Protocol.SERVICES -> {
                     reply.writeInt(2)
                     ServiceUsage(10101, "com.hot", "Hot app", "PlayerService", true, 0x2 or 0x8, 65_000).write(reply)

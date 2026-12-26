@@ -335,4 +335,19 @@
     <string name="mon_stop_fix">Dans les infos sur l’appli, vous pouvez forcer son arrêt, limiter sa batterie, la désactiver ou la désinstaller.</string>
     <string name="plugin_unreachable_fix">Essayez de désactiver puis de réactiver son service d’accessibilité.</string>
     <string name="gesture_choose">En choisir une autre</string>
+    <string name="live_title">Notification en direct</string>
+    <string name="live_item">Notification en direct : %1$s</string>
+    <string name="live_graph">Graphique CPU : %1$s</string>
+    <string name="live_apps">Applis les plus actives : %1$s</string>
+    <string name="live_memory">RAM et swap : %1$s</string>
+    <string name="live_battery">Température et consommation de la batterie : %1$s</string>
+    <string name="live_status">Nombre dans la barre d’état : %1$s</string>
+    <string name="live_status_cpu">charge du CPU</string>
+    <string name="live_status_ram">RAM utilisée</string>
+    <string name="live_status_icon">aucun, juste une icône</string>
+    <string name="live_refresh">Actualisation : toutes les %1$s</string>
+    <string name="live_explain">Qui utilise le CPU et la mémoire, en direct et par-dessus toute appli</string>
+    <string name="live_need_helper">Le CPU et les applis nécessitent l’assistant. Touchez pour le démarrer.</string>
+    <string name="live_blocked">Android n’autorise pas encore Fingertip Launcher à afficher des notifications. Autorisez-les dans ses paramètres de notification, puis revenez.</string>
+    <string name="live_swiped">Notification en direct désactivée. La cloche dans « Ce qui tourne » la fait revenir.</string>
 </resources>

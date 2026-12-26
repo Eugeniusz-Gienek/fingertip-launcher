@@ -108,6 +108,30 @@ internal class MeterView(context: Context, font: Typeface, private val name: Str
 internal class Layer(val color: Int, val values: FloatArray)
 
 /**
+ * One bar per slice, as wide as the time it covers. What an app used stands on what the others used,
+ * with a hairline in between unless the piece is too thin to give any of it away. [top]: the % at the
+ * upper edge of [plot].
+ */
+internal fun drawStack(canvas: Canvas, plot: RectF, top: Float, starts: LongArray, ends: LongArray, layers: List<Layer>, hairline: Float, fill: Paint) {
+    fun x(ago: Long) = plot.right - plot.width() * ago / Recorder.KEEP_MS
+    fun y(percent: Float) = plot.bottom - plot.height() * percent / top
+    for (i in ends.indices) {
+        val left = x(starts[i])
+        val right = (x(ends[i]) - hairline).coerceAtLeast(left + 1f)
+        var sum = 0f
+        for (layer in layers) {
+            val value = layer.values[i]
+            if (value <= 0f) continue
+            val from = y(sum)
+            sum += value
+            val to = y(sum)
+            fill.color = layer.color
+            canvas.drawRect(left, if (from - to > hairline * 3) to + hairline else to, right, from, fill)
+        }
+    }
+}
+
+/**
  * CPU of the last five minutes, apps stacked on each other. Touch it to see one moment
  * ([onMoment] gets the slice, or null when the finger lifts).
  */
@@ -172,22 +196,7 @@ internal class StackView(context: Context, font: Typeface, private val labels: L
         if (ends.isEmpty()) return
         canvas.save()
         canvas.clipRect(plot)
-        // One bar per slice, as wide as the time it covers. What an app used stands on what the others used,
-        // with a hairline in between unless the piece is too thin to give any of it away.
-        for (i in ends.indices) {
-            val left = x(starts[i])
-            val right = (x(ends[i]) - hairline).coerceAtLeast(left + 1f)
-            var sum = 0f
-            for (layer in layers) {
-                val value = layer.values[i]
-                if (value <= 0f) continue
-                val from = y(sum)
-                sum += value
-                val to = y(sum)
-                fill.color = layer.color
-                canvas.drawRect(left, if (from - to > hairline * 3) to + hairline else to, right, from, fill)
-            }
-        }
+        drawStack(canvas, plot, top, starts, ends, layers, hairline, fill)
         touched?.let { i -> x((starts[i] + ends[i]) / 2).let { canvas.drawLine(it, plot.top, it, plot.bottom, marker) } }
         canvas.restore()
     }

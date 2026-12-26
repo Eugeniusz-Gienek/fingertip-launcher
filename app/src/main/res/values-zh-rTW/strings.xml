@@ -335,4 +335,19 @@
     <string name="mon_stop_fix">在應用程式資訊中，您可以強制停止、限制其電池用量、停用或解除安裝它。</string>
     <string name="plugin_unreachable_fix">請嘗試關閉其無障礙服務，然後重新開啟。</string>
     <string name="gesture_choose">選擇其他應用程式</string>
+    <string name="live_title">即時通知</string>
+    <string name="live_item">即時通知：%1$s</string>
+    <string name="live_graph">CPU 圖表：%1$s</string>
+    <string name="live_apps">最忙的應用程式：%1$s</string>
+    <string name="live_memory">記憶體與交換：%1$s</string>
+    <string name="live_battery">電池溫度與功率：%1$s</string>
+    <string name="live_status">狀態列數字：%1$s</string>
+    <string name="live_status_cpu">CPU 負載</string>
+    <string name="live_status_ram">記憶體使用率</string>
+    <string name="live_status_icon">無，僅圖示</string>
+    <string name="live_refresh">重新整理：每 %1$s</string>
+    <string name="live_explain">在任何應用程式上方即時顯示誰在使用 CPU 與記憶體</string>
+    <string name="live_need_helper">CPU 與應用程式資訊需要小幫手。輕觸即可啟動。</string>
+    <string name="live_blocked">Android 尚未允許 Fingertip Launcher 顯示通知。請在通知設定中允許，然後回到這裡。</string>
+    <string name="live_swiped">即時通知已關閉。可透過「正在執行」中的鈴鐺重新開啟。</string>
 </resources>

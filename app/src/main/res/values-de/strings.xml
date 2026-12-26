@@ -335,4 +335,19 @@
     <string name="mon_stop_fix">In der App-Info kannst du ihr Beenden erzwingen, den Akkuverbrauch einschränken, sie deaktivieren oder deinstallieren.</string>
     <string name="plugin_unreachable_fix">Schalte die Bedienungshilfe des Plug-ins einmal aus und wieder ein.</string>
     <string name="gesture_choose">Andere auswählen</string>
+    <string name="live_title">Live-Benachrichtigung</string>
+    <string name="live_item">Live-Benachrichtigung: %1$s</string>
+    <string name="live_graph">CPU-Diagramm: %1$s</string>
+    <string name="live_apps">Fleißigste Apps: %1$s</string>
+    <string name="live_memory">RAM und Swap: %1$s</string>
+    <string name="live_battery">Akkutemperatur und Verbrauch: %1$s</string>
+    <string name="live_status">Zahl in der Statusleiste: %1$s</string>
+    <string name="live_status_cpu">CPU-Last</string>
+    <string name="live_status_ram">belegter RAM</string>
+    <string name="live_status_icon">keine, nur ein Symbol</string>
+    <string name="live_refresh">Aktualisierung: alle %1$s</string>
+    <string name="live_explain">Wer CPU und Speicher nutzt, live und über jeder App</string>
+    <string name="live_need_helper">CPU und Apps brauchen den Helfer. Tippe, um ihn zu starten.</string>
+    <string name="live_blocked">Android lässt Fingertip Launcher noch keine Benachrichtigungen zeigen. Erlaube sie in den Benachrichtigungseinstellungen und komm dann zurück.</string>
+    <string name="live_swiped">Live-Benachrichtigung ausgeschaltet. Die Glocke in „Was gerade läuft“ bringt sie zurück.</string>
 </resources>

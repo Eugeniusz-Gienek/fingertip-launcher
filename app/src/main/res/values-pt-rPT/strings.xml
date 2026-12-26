@@ -335,4 +335,19 @@
     <string name="mon_stop_fix">Nas informações da app pode forçar a paragem, limitar a utilização da bateria, desativá-la ou desinstalá-la.</string>
     <string name="plugin_unreachable_fix">Experimente desativar e voltar a ativar o respetivo serviço de acessibilidade.</string>
     <string name="gesture_choose">Escolher outra</string>
+    <string name="live_title">Notificação em direto</string>
+    <string name="live_item">Notificação em direto: %1$s</string>
+    <string name="live_graph">Gráfico da CPU: %1$s</string>
+    <string name="live_apps">Apps mais ativas: %1$s</string>
+    <string name="live_memory">RAM e swap: %1$s</string>
+    <string name="live_battery">Temperatura e consumo da bateria: %1$s</string>
+    <string name="live_status">Número na barra de estado: %1$s</string>
+    <string name="live_status_cpu">carga da CPU</string>
+    <string name="live_status_ram">RAM em uso</string>
+    <string name="live_status_icon">nenhum, só um ícone</string>
+    <string name="live_refresh">Atualização: a cada %1$s</string>
+    <string name="live_explain">Quem usa a CPU e a memória, em direto e por cima de qualquer app</string>
+    <string name="live_need_helper">A CPU e as apps precisam do ajudante. Toque para o iniciar.</string>
+    <string name="live_blocked">O Android ainda não deixa o Fingertip Launcher mostrar notificações. Permita-as nas definições de notificações e volte aqui.</string>
+    <string name="live_swiped">Notificação em direto desativada. O sino em “O que está a correr” trá-la de volta.</string>
 </resources>

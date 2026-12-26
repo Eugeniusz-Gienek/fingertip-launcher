@@ -157,6 +157,18 @@ internal class Recorder(
 
     fun recent(k: Known): Float = percent(k.recent(), watched())
 
+    /**
+     * The last five to ten seconds: steadier than [appsNow], which can be a single second, and still
+     * quick enough to see something happen. Busy % of the phone, and % per app.
+     */
+    fun lately(): Pair<Float, Map<Int, Float>> {
+        val last = slices.lastOrNull() ?: return percent(openBusy, lastTime - openFrom) to openApps.mapValues { percent(it.value, lastTime - openFrom) }
+        val sum = HashMap<Int, Long>(openApps)
+        for ((app, t) in last.apps) sum.merge(app, t, Long::plus)
+        val ms = lastTime - last.from
+        return percent(last.busy + openBusy, ms) to sum.mapValues { percent(it.value, ms) }
+    }
+
     fun percent(ticks: Long, ms: Long): Float =
         if (ms <= 0) 0f else (ticks * 100_000.0 / hz / (ms * cores)).toFloat().coerceIn(0f, 100f)
 

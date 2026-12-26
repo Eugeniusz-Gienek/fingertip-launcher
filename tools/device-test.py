@@ -78,6 +78,7 @@ def tone():
 
 PAGES = {
     "/busy": ("text/html", b"<title>busy</title><h1>busy</h1><script>setTimeout(function(){for(;;){}},500)</script>"),
+    "/still": ("text/html", b"<title>still</title><h1>nothing happens here</h1>"),
     "/hum": ("text/html", b"<title>hum</title><h1>hum</h1><audio src=/hum.wav autoplay loop controls></audio>"),
     "/hum.wav": ("audio/wav", tone()),
 }
@@ -175,14 +176,15 @@ def shows(text, seconds=15):
     return found
 
 
-def picture(name):
+def picture(name, top=None):
+    """[top]: only that many pixels from the top, but at full size (the status bar is tiny)."""
     png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout
     with open(f"{args.out}/{name}.png", "wb") as f:
         f.write(png)
     if args.log_pictures:
         from PIL import Image
         im = Image.open(io.BytesIO(png)).convert("RGB")
-        im = im.resize((540, im.height * 540 // im.width))
+        im = im.crop((0, 0, im.width, top)) if top else im.resize((540, im.height * 540 // im.width))
         b = io.BytesIO()
         im.save(b, "JPEG", quality=72)
         text = base64.b64encode(b.getvalue()).decode()
@@ -339,7 +341,124 @@ time.sleep(30)
 print(f"  screen open: {(ticks() - a) / 30:.2f}% of one core")
 print("  memory: " + sh(f"dumpsys meminfo {helper_pid()} | sed -n '/App Summary/,/TOTAL SWAP/p'").strip())
 
+print("== the live notification")
+
+
+def live_on():
+    return bool(sh(f"dumpsys notification | grep 'NotificationRecord(' | grep 'pkg={PKG} '"))
+
+
+def cpu_of(*names):
+    """CPU ticks so far of each of these processes."""
+    out = {}
+    for n in names:
+        pid = sh(f"pidof {n}").split()
+        f = sh(f"cat /proc/{pid[0]}/stat").rsplit(")", 1)[-1].split() if pid else []
+        out[n] = int(f[11]) + int(f[12]) if f else 0
+    return out
+
+
+def cost(seconds=60):
+    """What the whole thing takes, in % of one core: the launcher, its helper, and Android showing it."""
+    who = (PKG, "fingertip_helper", "com.android.systemui", "system_server")
+    a = cpu_of(*who)
+    time.sleep(seconds)
+    b = cpu_of(*who)
+    return {n: (b[n] - a[n]) / seconds for n in who}
+
+
+def shade():
+    """Pulls the notifications down and unfolds ours. Returns the texts."""
+    sh("cmd statusbar expand-notifications")
+    time.sleep(2)
+    return screen()
+
+
+def unfold():
+    items = screen()
+    ours = next((y for t, _, y in items if t.startswith("CPU ")), None)
+    arrows = [(abs(y - ours), x, y) for t, x, y in items if t == "Expand"] if ours else []
+    if arrows:
+        sh("input tap %d %d" % min(arrows)[1:])
+        time.sleep(2)
+
+
+ok("it's off unless you want it", not live_on())
+browse("still")
+time.sleep(25)
+before = cost()
+open_monitor()
+tap("Live notification")
+tap("Live notification: off")
+time.sleep(1)
+print("  Android asks: " + " | ".join(t for t, _, _ in screen()))
+tap("Allow")
+ok("it's on after allowing notifications", bool(shows("Live notification: on")) and live_on())
+picture("16-live-settings")
+browse("still")
+time.sleep(25)
+after = cost()
+for n in before:
+    print(f"  {n}: {before[n]:.2f}% → {after[n]:.2f}% of one core")
+extra = sum(after.values()) - sum(before.values())
+ok("it's cheap", extra < 4, f"{extra:.2f}% of one core more, all together")
+
+browse("busy")
+time.sleep(25)
+picture("17-status-bar", top=150)
+texts = [t for t, _, _ in shade()]
+print("  " + " | ".join(texts))
+picture("17-live-small")
+ok("it blames the app that's on the screen", any(re.match(r"CPU \d+% · " + BURNER_NAME + r" \d+%", t) for t in texts))
+unfold()
+texts = [t for t, _, _ in screen()]
+print("  " + " | ".join(texts))
+picture("18-live-big")
+ok("unfolded it has everything", all(any(t.startswith(w) for t in texts) for w in ("CPU ", "RAM", "Swap", BURNER_NAME, "0%")))
+sh("cmd uimode night yes")
+time.sleep(8)
+unfold()
+picture("19-live-dark")
+sh("cmd uimode night no")
+time.sleep(6)
+sh("cmd statusbar collapse")
+top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
+ok("and all the while the app stayed in front", BURNER in top, top.strip())
+shade()
+tap("CPU ", exact=False)
+ok("tapping it opens What's running", bool(shows("CPU, last 5 minutes")))
+
+sh("input keyevent SLEEP")
+time.sleep(3)
+a = cpu_of(PKG)[PKG]
+time.sleep(20)
+ok("with the screen off it rests", cpu_of(PKG)[PKG] - a <= 3, f"{cpu_of(PKG)[PKG] - a} ticks in 20 s")
+sh("input keyevent WAKEUP; wm dismiss-keyguard")
+time.sleep(2)
+home()
+
+if int(sh("getprop ro.build.version.sdk")) >= 34:
+    shade()
+    y = next((y for t, _, y in screen() if t.startswith("CPU ")), 0)
+    sh(f"input swipe 300 {y} 1070 {y} 200")
+    time.sleep(3)
+    ok("swiped away it's off", not live_on())
+    sh("cmd statusbar collapse")
+    open_monitor()
+    tap("Live notification")
+    ok("and the switch knows", tap("Live notification: off"))
+    ok("on again with one tap", bool(shows("Live notification: on")) and live_on())
+end_launcher()
+home()
+ok("it's back after the launcher's process ended", bool(wait_for("it", live_on, 15)))
+print(adb("install", "-r", args.apk, timeout=180))
+home()
+ok("and after an update", bool(wait_for("it", live_on, 15)))
+wait_for("a new helper", helper_pid, 40)
+print(sh("logcat -d -s FingertipLive")[-1500:])
+
 print("== stopping the helper from the screen")
+open_monitor()
 if tap("Helper"):
     tap("Stop the helper")
 ok("it ended", bool(wait_for("the helper to end", lambda: not helper_pid(), 10)))
@@ -430,6 +549,11 @@ if args.shizuku:
         time.sleep(4)
     home()
     ok("the helper is gone, as expected", not helper_pid())
+    ok("the live notification is back", bool(wait_for("it", live_on, 20)))
+    texts = [t for t, _, _ in shade()]
+    ok("and says what it needs", any("need the helper" in t for t in texts), " | ".join(texts)[:300])
+    picture("20-live-no-helper")
+    sh("cmd statusbar collapse")
     open_monitor()
     ok("the screen explains again", bool(shows("need the helper")))
     sh(f"pm enable {SHIZUKU}")

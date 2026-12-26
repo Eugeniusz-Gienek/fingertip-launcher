@@ -335,4 +335,19 @@
     <string name="mon_stop_fix">ऐप की जानकारी में आप उसे ज़बरदस्ती रोक सकते हैं, उसका बैटरी इस्तेमाल सीमित कर सकते हैं, उसे बंद या अनइंस्टॉल कर सकते हैं।</string>
     <string name="plugin_unreachable_fix">उसकी सुलभता सेवा को बंद करके फिर से चालू करके देखें।</string>
     <string name="gesture_choose">दूसरा चुनें</string>
+    <string name="live_title">लाइव सूचना</string>
+    <string name="live_item">लाइव सूचना: %1$s</string>
+    <string name="live_graph">CPU ग्राफ़: %1$s</string>
+    <string name="live_apps">सबसे व्यस्त ऐप: %1$s</string>
+    <string name="live_memory">RAM और स्वैप: %1$s</string>
+    <string name="live_battery">बैटरी का तापमान और खपत: %1$s</string>
+    <string name="live_status">स्टेटस बार में संख्या: %1$s</string>
+    <string name="live_status_cpu">CPU लोड</string>
+    <string name="live_status_ram">इस्तेमाल हो रही RAM</string>
+    <string name="live_status_icon">कोई नहीं, सिर्फ़ आइकॉन</string>
+    <string name="live_refresh">रीफ़्रेश: हर %1$s</string>
+    <string name="live_explain">कौन CPU और मेमोरी इस्तेमाल कर रहा है, लाइव और किसी भी ऐप के ऊपर</string>
+    <string name="live_need_helper">CPU और ऐप की जानकारी के लिए सहायक चाहिए। शुरू करने के लिए टैप करें।</string>
+    <string name="live_blocked">Android अभी Fingertip Launcher को सूचनाएँ दिखाने नहीं देता। सूचना सेटिंग में अनुमति दें, फिर वापस आएँ।</string>
+    <string name="live_swiped">लाइव सूचना बंद कर दी गई। “क्या चल रहा है” में घंटी इसे वापस लाती है।</string>
 </resources>

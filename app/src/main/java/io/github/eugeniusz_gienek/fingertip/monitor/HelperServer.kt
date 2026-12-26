@@ -44,12 +44,16 @@ internal class HelperServer(
     // ---------------------------------------------------------------- answering
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-        if (code !in Protocol.SNAPSHOT..Protocol.QUIT) return super.onTransact(code, data, reply, flags)
+        if (code !in Protocol.SNAPSHOT..Protocol.LIVE) return super.onTransact(code, data, reply, flags)
         if (getCallingUid() != launcherUid) throw SecurityException("only for $launcherPackage")
         data.enforceInterface(Protocol.DESCRIPTOR)
         val out = reply ?: return true
         when (code) {
             Protocol.SNAPSHOT -> snapshot().let {
+                out.writeNoException()
+                it.write(out)
+            }
+            Protocol.LIVE -> live().let {
                 out.writeNoException()
                 it.write(out)
             }
@@ -118,13 +122,34 @@ internal class HelperServer(
             )
         }
 
-        val slices = recorder.history
-        val end = recorder.lastTime
         val biggest = recent.entries.filter { it.key != Recorder.SYSTEM && it.value > 0f }
             .sortedByDescending { it.value }.take(Protocol.MAX_SERIES).map { it.key }
+        return pack(recorder.busyNow(), mem, apps, biggest)
+    }
+
+    /**
+     * Asked for every few seconds, for as long as the live notification is on, so it had better be
+     * cheap: nothing but what the record knows anyway, plus one small file for the RAM.
+     */
+    @Synchronized
+    private fun live(): Snapshot {
+        if (SystemClock.elapsedRealtime() - recorder.lastTime > 900) recorder.sample()
+        val (busy, apps) = recorder.lately()
+        val top = apps.entries.filter { it.value >= 0.1f }.sortedByDescending { it.value }.take(Protocol.LIVE_APPS)
+        val usage = top.map { (app, cpu) ->
+            val identity = identity(app, recorder.processes.filter { it.app == app }.takeIf { app != Recorder.SYSTEM })
+            AppUsage(app, identity.packageName, identity.label, cpu, cpu, 0, 0, AppState.BACKGROUND, 0, false)
+        }
+        return pack(busy, proc.memInfo(), usage, top.map { it.key }.filter { it != Recorder.SYSTEM })
+    }
+
+    /** [named]: the apps that get a line of history of their own, next to the system. */
+    private fun pack(busy: Float, mem: ProcFs.MemInfo?, apps: List<AppUsage>, named: List<Int>): Snapshot {
+        val slices = recorder.history
+        val end = recorder.lastTime
         return Snapshot(
             cores = cores,
-            cpuNow = recorder.busyNow(),
+            cpuNow = busy,
             memoryTotal = mem?.total ?: 0,
             memoryAvailable = mem?.available ?: 0,
             swapTotal = mem?.swapTotal ?: 0,
@@ -134,7 +159,7 @@ internal class HelperServer(
             sliceEnds = LongArray(slices.size) { end - slices[it].to },
             total = FloatArray(slices.size) { i -> slices[i].let { recorder.percent(it.busy, it.to - it.from) } },
             // The system always gets a line of its own, then the biggest apps.
-            series = (listOf(Recorder.SYSTEM) + biggest).map { app ->
+            series = (listOf(Recorder.SYSTEM) + named).map { app ->
                 Series(app, FloatArray(slices.size) { i -> slices[i].let { recorder.percent(it.apps[app] ?: 0L, it.to - it.from) } })
             },
             temperature = FloatArray(slices.size) { slices[it].temperature },
