@@ -8,8 +8,9 @@ on:
     paths: &paths
       - app/src/main/AndroidManifest.xml
       - app/src/main/java/io/github/eugeniusz_gienek/fingertip/monitor/**
+      - app/src/main/java/io/github/eugeniusz_gienek/fingertip/battery/**
       - app/proguard-rules.pro
-      - tools/device-test.py
+      - tools/*.py
       - .github/workflows/device-test.yml
   pull_request:
     paths: *paths
@@ -19,7 +20,7 @@ on:
         description: Android versions (API levels), as a JSON list
         default: '[ 33, 35, 36 ]'
       only:
-        description: Just these parts of the test (screen, cost, live, shizuku), all if empty
+        description: Just these parts of the test (screen, cost, live, battery, shizuku), all if empty
         default: ''
 
 permissions:

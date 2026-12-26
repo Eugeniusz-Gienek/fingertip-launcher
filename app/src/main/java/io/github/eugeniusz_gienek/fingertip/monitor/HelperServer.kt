@@ -11,7 +11,8 @@ import android.util.Log
 
 /**
  * The helper's working part: keeps the record going and answers the launcher, and only the
- * launcher ([launcherUid]). It can read what's running and force-stop an app; nothing else.
+ * launcher ([launcherUid]). It can read what's running and how the battery is, force-stop an app, and
+ * give the launcher usage access when you ask for it there; nothing else.
  */
 internal class HelperServer(
     private val sys: SystemCalls,
@@ -44,7 +45,7 @@ internal class HelperServer(
     // ---------------------------------------------------------------- answering
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-        if (code !in Protocol.SNAPSHOT..Protocol.LIVE) return super.onTransact(code, data, reply, flags)
+        if (code !in Protocol.SNAPSHOT..Protocol.ALLOW_USAGE) return super.onTransact(code, data, reply, flags)
         if (getCallingUid() != launcherUid) throw SecurityException("only for $launcherPackage")
         data.enforceInterface(Protocol.DESCRIPTOR)
         val out = reply ?: return true
@@ -70,6 +71,14 @@ internal class HelperServer(
             Protocol.STOP -> stop(data.readInt()).let {
                 out.writeNoException()
                 out.writeInt(it)
+            }
+            Protocol.BATTERY_HEALTH -> sys.batteryHealth().let {
+                out.writeNoException()
+                out.writeInt(it)
+            }
+            Protocol.ALLOW_USAGE -> sys.allowUsage(launcherPackage, launcherUid / Recorder.PER_USER).let {
+                out.writeNoException()
+                out.writeInt(if (it) 1 else 0)
             }
             Protocol.QUIT -> {
                 out.writeNoException()

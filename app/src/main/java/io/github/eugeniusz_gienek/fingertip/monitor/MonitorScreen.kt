@@ -20,7 +20,6 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -56,6 +55,7 @@ internal class MonitorScreen(
     private val openAppInfo: (packageName: String, uid: Int) -> Unit,
     /** The settings of the live notification. */
     private val openLive: () -> Unit,
+    private val openBattery: () -> Unit,
 ) {
     private enum class Tab(val title: Int) {
         RECENT(R.string.mon_tab_recent), NOW(R.string.mon_tab_now), MEMORY(R.string.mon_tab_ram), SERVICES(R.string.mon_tab_services)
@@ -71,6 +71,7 @@ internal class MonitorScreen(
         val onClick: (() -> Unit)? = null,
     )
 
+    private val kit = Kit(activity, font)
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private val proc = ProcFs()
@@ -234,13 +235,16 @@ internal class MonitorScreen(
         ram = MeterView(ctx, font, activity.getString(R.string.mon_ram))
         swap = MeterView(ctx, font, activity.getString(R.string.mon_swap))
         for (m in listOf(cpu, ram, swap)) top.addView(m, LinearLayout.LayoutParams(MATCH, WRAP))
-        battery = label(14f, MonitorColors.DIM).apply { setPadding(0, dp(8), 0, 0) }
+        battery = label(14f, MonitorColors.DIM).apply {
+            setPadding(0, dp(8), 0, dp(8))
+            setOnClickListener { openBattery() }
+        }
         top.addView(battery)
 
         graphPart = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         graphPart.addView(label(16f, MonitorColors.INK).apply {
             text = activity.getString(R.string.mon_graph)
-            setPadding(0, dp(18), 0, 0)
+            setPadding(0, dp(10), 0, 0)
         })
         // Two lines reserved, so touching the graph doesn't make the page jump.
         caption = label(13f, MonitorColors.DIM).apply {
@@ -389,7 +393,7 @@ internal class MonitorScreen(
                 heat.throttling >= PowerManager.THERMAL_STATUS_LIGHT -> activity.getString(R.string.mon_heat_light)
                 else -> null
             },
-        ).joinToString(" · ")
+        ).joinToString(" · ") + "  ›"
 
         val ownLine = HeatLog.line()
         if (s != null && s.temperature.any { !it.isNaN() }) temperature.set(s.sliceEnds, s.temperature)
@@ -797,35 +801,11 @@ internal class MonitorScreen(
         }
     }
 
-    private fun label(sizeSp: Float, color: Int) = TextView(activity).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
-        setTextColor(color)
-        typeface = font
-        includeFontPadding = false
-        setLineSpacing(0f, 1.12f)
-    }
-
-    private fun button(text: String, onClick: () -> Unit) = label(15f, MonitorColors.BACKGROUND).apply {
-        this.text = text
-        gravity = Gravity.CENTER
-        minHeight = dp(48)
-        setPadding(dp(16), dp(10), dp(16), dp(10))
-        background = pill(MonitorColors.PILL_ON)
-        setOnClickListener { onClick() }
-    }
-
+    private fun label(sizeSp: Float, color: Int) = kit.label(sizeSp, color)
+    private fun button(text: String, onClick: () -> Unit) = kit.button(text, onClick)
+    private fun pill(color: Int) = kit.pill(color)
+    private fun dp(v: Int): Int = kit.dp(v)
     private fun buttonParams() = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) }
-
-    private fun pill(color: Int) = RippleDrawable(
-        ColorStateList.valueOf(0x44808080),
-        GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(24).toFloat()
-        },
-        null,
-    )
-
-    private fun dp(v: Int): Int = (v * activity.resources.displayMetrics.density + 0.5f).toInt()
 
     private fun toast(s: String) = Toast.makeText(activity, s, Toast.LENGTH_SHORT).show()
 

@@ -108,6 +108,26 @@ internal class SystemCalls {
             r.lineSequence().firstOrNull { it.trim().startsWith("temperature:") }?.substringAfter(':')?.trim()?.toIntOrNull()
         }?.let { it / 10f } ?: Float.NaN
 
+    /** In %, as BatteryManager.BATTERY_PROPERTY_STATE_OF_HEALTH; apps can't ask for it. 0 if the phone doesn't say. */
+    fun batteryHealth(): Int = attempt("battery health") {
+        val property = Class.forName("android.os.BatteryProperty")
+        val value = property.getConstructor().newInstance()
+        val registrar = stub("android.os.IBatteryPropertiesRegistrar", "batteryproperties")
+        val status = registrar.javaClass.getMethod("getProperty", Int::class.java, property).invoke(registrar, STATE_OF_HEALTH, value) as Int
+        if (status == 0) (property.getMethod("getLong").invoke(value) as Long).coerceIn(0, 1000).toInt() else 0
+    } ?: 0
+
+    /** What "adb shell appops set" does. */
+    fun allowUsage(packageName: String, user: Int): Boolean = attempt("usage access") {
+        ProcessBuilder("cmd", "appops", "set", "--user", user.toString(), packageName, "GET_USAGE_STATS", "allow")
+            .redirectErrorStream(true).start().run {
+                val said = inputStream.bufferedReader().use { it.readText() }.trim()
+                val code = waitFor()
+                if (code != 0 || said.isNotEmpty()) Log.i(TAG, "usage access: $code $said")
+                code == 0
+            }
+    } ?: false
+
     /** "package/class" → foreground service types, for services shown as a notification. */
     fun foregroundTypes(): Map<String, Int> = report("activity", "services") { parseForegroundTypes(it.lineSequence()) } ?: emptyMap()
 
@@ -137,6 +157,7 @@ internal class SystemCalls {
     companion object {
         const val TAG = "FingertipHelper"
         const val SHELL = 2000
+        private const val STATE_OF_HEALTH = 10
 
         /**
          * From the report on services:

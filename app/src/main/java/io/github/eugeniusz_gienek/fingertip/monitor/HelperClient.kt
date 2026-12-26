@@ -58,6 +58,11 @@ internal object HelperClient {
     /** Protocol.STOPPED, CAME_BACK or REFUSED; null if the helper is gone. */
     fun stop(app: Int): Int? = ask(Protocol.STOP, { it.writeInt(app) }) { it.readInt() }
 
+    /** Android's own idea of the battery's health in %; null if there's none, or no helper. */
+    fun batteryHealth(): Int? = ask(Protocol.BATTERY_HEALTH, {}) { it.readInt() }?.takeIf { it in 1..100 }
+
+    fun allowUsage(): Boolean = ask(Protocol.ALLOW_USAGE, {}) { it.readInt() != 0 } ?: false
+
     fun quit() {
         ask(Protocol.QUIT, {}) { }
     }

@@ -1,6 +1,11 @@
-New: "What's running" as a live notification, so you can watch the app you suspect while it's still on the screen. Off by default, the bell in "What's running" switches it on.
+New: "What's running" as a live notification, on top of the app you suspect
+- CPU graph, busiest apps, RAM, swap, battery: you choose
+- CPU load as a number in the status bar
+- Off by default, the bell in "What's running" switches it on
 
-- CPU graph, busiest apps, RAM and swap, battery temperature and power: you choose
-- CPU load as a number in the status bar (or RAM, or temperature)
-- Tap it to open "What's running"
-- Rests while the screen is off
+New: a battery screen
+- Health, measured from your own charges
+- What drains it, screen on and off, per app
+- The last charge: power, mAh, warmth, wear
+- Day by day for 30 days
+- Nothing is recorded until you start it
