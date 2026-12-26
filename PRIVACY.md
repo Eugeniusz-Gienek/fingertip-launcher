@@ -18,7 +18,8 @@ Pictures folder. Nothing else leaves the launcher. Uninstalling it removes every
 
 "What's running" can use a helper, but only if you start it yourself (from a computer with adb, or
 through Shizuku). It runs with adb's rights, sees which apps and services are running and how much
-CPU and memory they use, and can stop an app when you ask for it. It keeps the last 5 minutes in
+CPU and memory they use, and can stop an app when you ask for it. For "Manage apps" it lists what's
+installed and when each app was last opened, and disables or enables the apps you choose. It keeps the last 5 minutes in
 memory, saves nothing, and only answers the launcher. adb's rights would include going online; the
 helper has no code for that. It ends when you stop it, when the phone restarts and when the launcher is
 uninstalled.

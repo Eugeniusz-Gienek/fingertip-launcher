@@ -1,13 +1,13 @@
 New: live notification, on top of the app you suspect
-- CPU graph, busiest apps, RAM, swap, battery: you choose
+- CPU graph, busiest apps, RAM, swap, battery
 - CPU load as a number in the status bar
 
 New: a battery screen
 - Health, measured from your own charges
-- What drains it, screen on and off, per app
-- The last charge: power, mAh, warmth, wear
-- Day by day for 30 days
+- What drains it, the last charge, 30 days
 
-New: battery notification with current, averages and time left, on its own or in the live one
+New: battery notification with current, averages and time left
+
+New: "Manage apps" finds bloatware and disables it, many apps at once if you like
 
 New: a reminder to start the helper after a restart

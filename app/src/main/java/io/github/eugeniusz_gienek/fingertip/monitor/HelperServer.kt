@@ -8,11 +8,12 @@ import android.os.SystemClock
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
+import io.github.eugeniusz_gienek.fingertip.manage.Rules
 
 /**
  * The helper's working part: keeps the record going and answers the launcher, and only the
- * launcher ([launcherUid]). It can read what's running and how the battery is, force-stop an app, and
- * give the launcher usage access when you ask for it there; nothing else.
+ * launcher ([launcherUid]). It can read what's running, what's installed and how the battery is, force-stop
+ * an app, disable or enable one, and give the launcher usage access when you ask for it there; nothing else.
  */
 internal class HelperServer(
     private val sys: SystemCalls,
@@ -45,7 +46,7 @@ internal class HelperServer(
     // ---------------------------------------------------------------- answering
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-        if (code !in Protocol.SNAPSHOT..Protocol.LABEL) return super.onTransact(code, data, reply, flags)
+        if (code !in Protocol.SNAPSHOT..Protocol.SET_ENABLED) return super.onTransact(code, data, reply, flags)
         if (getCallingUid() != launcherUid) throw SecurityException("only for $launcherPackage")
         data.enforceInterface(Protocol.DESCRIPTOR)
         val out = reply ?: return true
@@ -81,6 +82,19 @@ internal class HelperServer(
                 out.writeInt(if (it) 1 else 0)
             }
             Protocol.LABEL -> label(data.readString() ?: "").let {
+                out.writeNoException()
+                out.writeString(it)
+            }
+            Protocol.APPS -> installed().let { list ->
+                out.writeNoException()
+                out.writeInt(list.size)
+                list.forEach { it.write(out) }
+            }
+            Protocol.LABELS -> labels(data.createStringArrayList().orEmpty()).let {
+                out.writeNoException()
+                out.writeStringList(it)
+            }
+            Protocol.SET_ENABLED -> setEnabled(data.readString() ?: "", data.readInt() != 0).let {
                 out.writeNoException()
                 out.writeString(it)
             }
@@ -181,6 +195,43 @@ internal class HelperServer(
 
     @Synchronized
     private fun label(packageName: String): String = identityOf(packageName, launcherUid / Recorder.PER_USER).label
+
+    // ---------------------------------------------------------------- what's installed
+
+    private val user get() = launcherUid / Recorder.PER_USER
+    @Volatile private var installed = emptyMap<String, ApplicationInfo>()
+
+    private fun installed(): List<InstalledApp> {
+        val opened = sys.lastOpened(user)
+        val apps = sys.installedApps(user).filter {
+            // Not for this user and not part of the phone either: somebody else's, say from a work profile.
+            it.flags and (ApplicationInfo.FLAG_INSTALLED or ApplicationInfo.FLAG_SYSTEM) != 0
+        }
+        installed = apps.associateBy { it.packageName }
+        return apps.map {
+            InstalledApp(
+                packageName = it.packageName,
+                uid = it.uid,
+                system = it.flags and ApplicationInfo.FLAG_SYSTEM != 0,
+                installed = it.flags and ApplicationInfo.FLAG_INSTALLED != 0,
+                enabled = it.enabled,
+                fixed = sys.switchedOffByAndroid(it),
+                code = it.flags and ApplicationInfo.FLAG_HAS_CODE != 0 && !sys.isOverlay(it),
+                opened = opened[it.packageName] ?: 0,
+                apk = it.sourceDir ?: "",
+                icon = it.icon,
+            )
+        }
+    }
+
+    /** In small portions: each name has to be read from the app's own file. "" for apps without one. */
+    private fun labels(packages: List<String>): List<String> = packages.map { name -> installed[name]?.let(sys::label) ?: "" }
+
+    /** "" if it worked, otherwise what Android had against it. */
+    private fun setEnabled(packageName: String, on: Boolean): String = when {
+        !on && (packageName == launcherPackage || packageName in Rules.CORE) -> "not this one"
+        else -> sys.setEnabled(packageName, user, on)
+    }
 
     @Synchronized
     private fun processes(app: Int): List<ProcessUsage> = recorder.processes.filter { it.app == app }.map {

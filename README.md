@@ -46,6 +46,7 @@ No ads, no account, no tracking. It doesn't even have the internet permission.
 - An About page with a CPU-Z style "This device" page, because why not
 - "What's running": sort of htop for the phone, see below
 - Battery: its health, what drains it, how it charges, day by day. See below
+- "Manage apps": find the ballast that came with the phone and disable it, several apps at once. See below
 - Export and import of your whole setup, icon pictures included
 - Long-press empty space for everything else. Every menu has Back at the top and the back
   gesture goes one step up
@@ -171,6 +172,33 @@ The time left goes by how it went since the last charge, and during the first ho
 week, so ten minutes of a game don't make it panic. Like the other one it rests while the screen is
 off. This one does show on the lock screen, there's nothing secret about it.
 
+## Manage apps
+
+Launcher settings → Manage apps. For everything the maker, the carrier and Google thought you'd want.
+
+- **Likely bloatware**: came with the phone, safe to disable according to a list that lots of people
+  have contributed to, and not opened in the last 30 days. What's on your home screen, or does a job as
+  browser, assistant and so on, isn't suggested
+- **All**: everything that's installed, because something always slips through. A dot and a few words say how
+  safe an app is to disable, and the ⓘ has the rest of what's known about it
+- **Disabled**: what's off already, also from other tools or from adb, and how to get it back
+
+Select as many as you like and disable or enable them in one go; there's an Undo right after. It does what
+`adb shell pm disable-user --user 0 <package>` does: the app doesn't run and disappears, but nothing is
+deleted. Apps removed with `pm uninstall --user 0` are listed too, "Enable" brings them back.
+
+Android lets adb do that but no app, so this needs the helper from [What's running](#whats-running). If it
+isn't running, the page takes you through starting it.
+
+Some apps are locked, and tapping one says why: those without which the phone may not start, the ones you're
+using right now (keyboard, phone, messages, accessibility), and the last other home screen, because one day you
+might need a way back.
+
+What's known about the apps comes from [Universal Android Debloater Next
+Generation](https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation). The
+list is a part of the launcher (`tools/make-app-list.py` makes it), nothing is looked up online. It's in English
+in every language, and it's people's experience, not a guarantee.
+
 ## Permissions - just these
 
 - No internet
@@ -269,4 +297,5 @@ GPL-3.0-or-later, see [LICENSE](LICENSE).
 
 Bundled: Poppins font (SIL Open Font License, `app/src/main/assets/licences/OFL.txt`), Material
 Symbols for the menu icons (Apache License 2.0, `app/src/main/assets/licences/Apache-2.0.txt`) and the
-Shizuku API library (MIT, `app/src/main/assets/licences/MIT-Shizuku-API.txt`).
+Shizuku API library (MIT, `app/src/main/assets/licences/MIT-Shizuku-API.txt`). What "Manage apps" knows about
+apps comes from Universal Android Debloater Next Generation (GPL-3.0).

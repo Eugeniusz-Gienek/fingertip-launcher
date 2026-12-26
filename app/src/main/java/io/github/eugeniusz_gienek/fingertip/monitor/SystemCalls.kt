@@ -1,8 +1,11 @@
 package io.github.eugeniusz_gienek.fingertip.monitor
 
 import android.app.ActivityManager
+import android.app.usage.UsageStats
+import android.app.usage.UsageStatsManager
 import android.content.AttributionSource
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.content.res.AssetManager
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -67,6 +70,65 @@ internal class SystemCalls {
         pm.javaClass.getMethod("getApplicationInfo", String::class.java, Long::class.java, Int::class.java)
             .invoke(pm, packageName, 0L, user) as ApplicationInfo?
     }
+
+    /** Every app there is for this user: also the disabled ones, and those that came with the phone but were removed. */
+    @Suppress("UNCHECKED_CAST")
+    fun installedApps(user: Int): List<ApplicationInfo> = attempt("installed apps") {
+        items(
+            pm.javaClass.getMethod("getInstalledApplications", Long::class.java, Int::class.java)
+                .invoke(pm, PackageManager.MATCH_UNINSTALLED_PACKAGES.toLong(), user),
+        ) as List<ApplicationInfo>
+    } ?: emptyList()
+
+    /** Not by you, not by adb: until it's needed, or because this phone doesn't have what it's for. */
+    fun switchedOffByAndroid(info: ApplicationInfo): Boolean = !info.enabled && attempt("enabled setting") {
+        val setting = ApplicationInfo::class.java.getField("enabledSetting").getInt(info)
+        setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED || setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
+    } == true
+
+    /** Only looks or settings for another app, even if it doesn't admit it. */
+    fun isOverlay(info: ApplicationInfo): Boolean =
+        attempt("overlay") { ApplicationInfo::class.java.getMethod("isResourceOverlay").invoke(info) as Boolean } == true
+
+    /** Package → when it was last on the screen, for whatever was within the last year. */
+    @Suppress("UNCHECKED_CAST")
+    fun lastOpened(user: Int): Map<String, Long> = attempt("last use") {
+        val usage = stub("android.app.usage.IUsageStatsManager", "usagestats")
+        val now = System.currentTimeMillis()
+        val stats = items(
+            usage.javaClass.getMethod("queryUsageStats", Int::class.java, Long::class.java, Long::class.java, String::class.java, Int::class.java)
+                .invoke(usage, UsageStatsManager.INTERVAL_YEARLY, now - YEAR_MS, now, "com.android.shell", user),
+        ) as List<UsageStats>
+        val out = HashMap<String, Long>()
+        for (s in stats) if (s.lastTimeUsed > now - YEAR_MS) out.merge(s.packageName, s.lastTimeUsed, ::maxOf)
+        out
+    } ?: emptyMap()
+
+    /** Android sends long lists in slices. */
+    private fun items(slice: Any?): Any = slice!!.javaClass.getMethod("getList").invoke(slice)!!
+
+    /**
+     * What "adb shell pm disable-user" and "pm enable" do, for a whole app. Nothing is deleted. One that was
+     * removed for this user is brought back instead. Returns "" if it worked, otherwise what Android said.
+     */
+    fun setEnabled(packageName: String, user: Int, on: Boolean): String {
+        val there = app(packageName, user)?.let { it.flags and ApplicationInfo.FLAG_INSTALLED != 0 } == true
+        val said = when {
+            !on -> command("package", "disable-user", "--user", "$user", packageName)
+            there -> command("package", "enable", "--user", "$user", packageName)
+            else -> command("package", "install-existing", "--user", "$user", packageName) +
+                // It may have been disabled before it was removed.
+                if (app(packageName, user)?.enabled == false) "\n" + command("package", "enable", "--user", "$user", packageName) else ""
+        }
+        return if (app(packageName, user)?.enabled == on) "" else complaint(said)
+    }
+
+    /** What a command of Android's own shell says. */
+    private fun command(vararg words: String): String = attempt(words.joinToString(" ")) {
+        ProcessBuilder("cmd", *words).redirectErrorStream(true).start().run {
+            inputStream.bufferedReader().use { it.readText() }.trim().also { waitFor() }
+        }
+    } ?: ""
 
     fun forceStop(packageName: String, user: Int): Boolean = attempt("force stop $packageName") {
         am.javaClass.getMethod("forceStopPackage", String::class.java, Int::class.java).invoke(am, packageName, user)
@@ -158,6 +220,14 @@ internal class SystemCalls {
         const val TAG = "FingertipHelper"
         const val SHELL = 2000
         private const val STATE_OF_HEALTH = 10
+        private const val YEAR_MS = 365 * 86_400_000L
+
+        /** The one line of a stack trace that says why. */
+        fun complaint(said: String): String {
+            val lines = said.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("at ") }
+            val reason = lines.firstOrNull { "Exception: " in it }?.substringAfter("Exception: ") ?: lines.lastOrNull()
+            return reason?.takeIf { it.isNotBlank() } ?: "?"
+        }
 
         /**
          * From the report on services:

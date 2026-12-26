@@ -3,9 +3,6 @@ package io.github.eugeniusz_gienek.fingertip.monitor
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.Typeface
@@ -14,11 +11,9 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.text.LineBreaker
 import android.icu.util.MeasureUnit
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.provider.Settings
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
@@ -82,11 +77,10 @@ internal class MonitorScreen(
 
     private var screen: Dialog? = null
     private var popup: AlertDialog? = null
-    private var guide: Guide? = null
+    private val setup = HelperSetup(activity, store, kit, dialogTheme, R.string.mon_need_title, R.string.mon_need_text) { isShowing }
 
     /** Sent you somewhere (a store, the settings) and expects you back. */
-    var awaited = false
-        private set
+    val awaited: Boolean get() = setup.awaited
     private var tab = Tab.RECENT
     private var visible = false
     private var touching = false
@@ -108,8 +102,6 @@ internal class MonitorScreen(
     private lateinit var tabs: LinearLayout
     private lateinit var bell: ImageView
     private lateinit var helperPill: TextView
-    private lateinit var needHelper: LinearLayout
-    private lateinit var needText: TextView
 
     val isShowing: Boolean get() = screen?.isShowing == true
 
@@ -149,6 +141,7 @@ internal class MonitorScreen(
         }
         d.setOnDismissListener {
             popup?.dismiss()
+            setup.dismiss()
             visible = false
             main.removeCallbacks(tick)
             HelperClient.onChange = null
@@ -171,16 +164,13 @@ internal class MonitorScreen(
     fun setVisible(on: Boolean) {
         visible = on
         if (on) {
-            guide?.update()
+            setup.update()
             showBell()
         }
         if (on) refresh() else main.removeCallbacks(tick)
     }
 
-    /** You're back, whichever way. */
-    fun arrived() {
-        awaited = false
-    }
+    fun arrived() = setup.arrived()
 
     fun close() {
         dismiss()
@@ -294,19 +284,8 @@ internal class MonitorScreen(
         }
         top.addView(tabs)
 
-        needHelper = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(18), 0, dp(12))
-        }
-        needHelper.addView(label(18f, MonitorColors.INK).apply { text = activity.getString(R.string.mon_need_title) })
-        needText = label(14f, MonitorColors.DIM).apply {
-            text = activity.getString(R.string.mon_need_text)
-            setPadding(0, dp(6), 0, dp(12))
-        }
-        needHelper.addView(needText)
-        needHelper.addView(button(activity.getString(R.string.mon_via_computer)) { showComputerWay() }, buttonParams())
-        needHelper.addView(button(activity.getString(R.string.mon_via_shizuku)) { startThroughShizuku() }, buttonParams())
-        top.addView(needHelper)
+        (setup.view.parent as? ViewGroup)?.removeView(setup.view)
+        top.addView(setup.view)
 
         val list = ListView(ctx).apply {
             divider = null
@@ -324,7 +303,7 @@ internal class MonitorScreen(
         }
         showTabs()
         showParts(connected = false)
-        needHelper.visibility = View.GONE // until we know
+        setup.view.visibility = View.GONE // until we know
         return FrameLayout(ctx).apply {
             setBackgroundColor(MonitorColors.BACKGROUND)
             addView(list, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -357,7 +336,7 @@ internal class MonitorScreen(
     private fun showParts(connected: Boolean) {
         graphPart.visibility = if (connected) View.VISIBLE else View.GONE
         tabs.visibility = graphPart.visibility
-        needHelper.visibility = if (connected) View.GONE else View.VISIBLE
+        setup.view.visibility = if (connected) View.GONE else View.VISIBLE
         helperPill.visibility = if (connected) View.VISIBLE else View.GONE
     }
 
@@ -366,7 +345,7 @@ internal class MonitorScreen(
     private fun render(own: ProcFs.MemInfo?, heat: HeatLog.Now) {
         val s = latest
         showParts(connected = s != null)
-        guide?.update()
+        setup.update()
         val total = s?.memoryTotal ?: own?.total ?: 0
         val available = s?.memoryAvailable ?: own?.available ?: 0
         val swapTotal = s?.swapTotal ?: own?.swapTotal ?: 0
@@ -593,137 +572,6 @@ internal class MonitorScreen(
 
     // ---------------------------------------------------------------- the helper
 
-    /** Straight on if Shizuku is running; otherwise step by step until it is. */
-    private fun startThroughShizuku() {
-        when (HelperStarter.shizuku(activity)) {
-            HelperStarter.ShizukuState.NOT_INSTALLED, HelperStarter.ShizukuState.NOT_RUNNING -> showShizukuGuide()
-            else -> {
-                needText.text = activity.getString(R.string.mon_starting)
-                HelperStarter.startThroughShizuku(activity) { ok ->
-                    if (!isShowing) return@startThroughShizuku
-                    if (ok) {
-                        store.helperViaShizuku = true
-                        // It's on its way; if it doesn't arrive, go back to explaining.
-                        main.postDelayed({
-                            if (isShowing && !HelperClient.connected) {
-                                needText.text = activity.getString(R.string.mon_need_text)
-                                startFailed()
-                            }
-                        }, 15_000)
-                    } else {
-                        needText.text = activity.getString(R.string.mon_need_text)
-                        if (HelperStarter.shizuku(activity) == HelperStarter.ShizukuState.READY) startFailed() else {
-                            problem(
-                                activity.getString(R.string.mon_shizuku_denied),
-                                R.string.mon_try_again to ::startThroughShizuku,
-                                R.string.mon_open_shizuku to ::openShizuku,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private fun startFailed() = problem(
-        activity.getString(R.string.mon_start_failed),
-        R.string.mon_try_again to ::startThroughShizuku,
-        R.string.mon_via_computer to ::showComputerWay,
-    )
-
-    private fun openShizuku() {
-        // An app that is switched off can't be opened, but its settings can, and there it's switched on again.
-        leave(
-            activity.packageManager.getLaunchIntentForPackage(HelperStarter.SHIZUKU_PACKAGE)
-                ?: Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", HelperStarter.SHIZUKU_PACKAGE, null)),
-        )
-    }
-
-    private fun showShizukuGuide() {
-        val developer = { Guide.developerOptionsOn(activity) }
-        showGuide(
-            AlertDialog.Builder(activity, dialogTheme).setTitle(R.string.mon_via_shizuku).setNegativeButton(R.string.back, null),
-            state = { HelperStarter.shizuku(activity) to developer() },
-        ) {
-            val shizuku = HelperStarter.shizuku(activity)
-            val installed = shizuku != HelperStarter.ShizukuState.NOT_INSTALLED
-            val running = installed && shizuku != HelperStarter.ShizukuState.NOT_RUNNING
-            paragraph(activity.getString(R.string.mon_sz_intro))
-            step(1, R.string.mon_sz_install, done = installed, current = !installed) {
-                buttons(*Guide.shizukuSources(activity).map { (name, intent) -> name to { go(intent) } }.toTypedArray())
-            }
-            step(2, R.string.mon_sz_start, done = running, current = installed && !running) {
-                if (developer()) {
-                    paragraph(activity.getString(R.string.mon_sz_start_how))
-                    buttons(activity.getString(R.string.mon_open_shizuku) to ::openShizuku)
-                } else {
-                    developerOptions()
-                }
-            }
-            step(3, R.string.mon_sz_allow, done = false, current = running) {
-                paragraph(activity.getString(R.string.mon_sz_allow_how))
-                buttons(activity.getString(R.string.mon_sz_allow_button) to {
-                    popup?.dismiss()
-                    startThroughShizuku()
-                })
-            }
-        }
-    }
-
-    /** Hidden until you tap a number seven times, which is hard to guess. */
-    private fun Guide.developerOptions() {
-        paragraph(activity.getString(R.string.mon_dev_off))
-        buttons(activity.getString(R.string.mon_about_phone) to { go(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)) })
-    }
-
-    private fun showComputerWay() {
-        val builder = AlertDialog.Builder(activity, dialogTheme)
-            .setTitle(R.string.mon_via_computer)
-            .setNegativeButton(R.string.back, null)
-            .setNeutralButton(R.string.mon_share) { _, _ ->
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, HelperStarter.command)
-                activity.startActivity(Intent.createChooser(send, null))
-            }
-            .setPositiveButton(R.string.di_copy, null)
-        val d = showGuide(builder, state = { Guide.developerOptionsOn(activity) to Guide.usbDebuggingOn(activity) }) {
-            when {
-                !Guide.developerOptionsOn(activity) -> developerOptions()
-                !Guide.usbDebuggingOn(activity) -> {
-                    paragraph(activity.getString(R.string.mon_usb_off))
-                    buttons(activity.getString(R.string.mon_dev_open) to { go(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) })
-                }
-            }
-            paragraph(activity.getString(R.string.mon_computer_text))
-            code(HelperStarter.command)
-            paragraph(activity.getString(R.string.mon_computer_after))
-            paragraph(activity.getString(R.string.mon_computer_tip))
-            paragraph(activity.getString(R.string.mon_get_adb, "developer.android.com/tools/releases/platform-tools"))
-        }
-        // Copying shouldn't close the page.
-        d.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
-            activity.getSystemService(ClipboardManager::class.java)
-                ?.setPrimaryClip(ClipData.newPlainText(activity.getString(R.string.mon_title), HelperStarter.command))
-        }
-    }
-
-    private fun showGuide(builder: AlertDialog.Builder, state: () -> Any, fill: Guide.() -> Unit): AlertDialog {
-        popup?.dismiss()
-        val g = Guide(activity, builder, ::leave, state, fill)
-        guide = g
-        popup = g.dialog
-        return g.dialog
-    }
-
-    /** Off to the store, the settings or Shizuku. The screen stays as it is, even if you come back with the Home button. */
-    private fun leave(intent: Intent) {
-        try {
-            activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            awaited = true
-        } catch (e: RuntimeException) {
-            toast(activity.getString(R.string.nothing_can_open))
-        }
-    }
-
     private fun showHelper() {
         popup?.dismiss()
         popup = AlertDialog.Builder(activity, dialogTheme)
@@ -803,10 +651,8 @@ internal class MonitorScreen(
     }
 
     private fun label(sizeSp: Float, color: Int) = kit.label(sizeSp, color)
-    private fun button(text: String, onClick: () -> Unit) = kit.button(text, onClick)
     private fun pill(color: Int) = kit.pill(color)
     private fun dp(v: Int): Int = kit.dp(v)
-    private fun buttonParams() = LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(10) }
 
     private fun toast(s: String) = Toast.makeText(activity, s, Toast.LENGTH_SHORT).show()
 

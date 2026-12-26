@@ -71,6 +71,7 @@ import android.window.OnBackInvokedDispatcher
 import io.github.eugeniusz_gienek.fingertip.battery.BatteryLog
 import io.github.eugeniusz_gienek.fingertip.battery.BatteryScreen
 import io.github.eugeniusz_gienek.fingertip.battery.BatterySettings
+import io.github.eugeniusz_gienek.fingertip.manage.ManageScreen
 import io.github.eugeniusz_gienek.fingertip.monitor.Formats
 import io.github.eugeniusz_gienek.fingertip.monitor.HeatLog
 import io.github.eugeniusz_gienek.fingertip.monitor.HelperStarter
@@ -185,6 +186,7 @@ class MainActivity : Activity() {
     private val lockPlugin by lazy { LockPlugin(this) }
     private var monitor: MonitorScreen? = null
     private var battery: BatteryScreen? = null
+    private var manage: ManageScreen? = null
     private val live by lazy { LiveSettings(this) }
     private var liveBack: (() -> Unit)? = null
     private var batteryNoteBack: (() -> Unit)? = null
@@ -258,6 +260,7 @@ class MainActivity : Activity() {
         val toBattery = intent.action == ACTION_BATTERY
         if (!toBattery && battery?.awaited != true) battery?.dismiss()
         if (!toMonitor && monitor?.awaited != true && battery?.awaited != true) monitor?.dismiss()
+        if (manage?.awaited != true) manage?.dismiss()
         editor?.apply {
             setOnDismissListener(null)
             dismiss()
@@ -272,6 +275,7 @@ class MainActivity : Activity() {
         super.onResume()
         monitor?.arrived()
         battery?.arrived()
+        manage?.arrived()
         // Back from the "All files access" screen.
         if (rescuePending) {
             rescuePending = false
@@ -287,6 +291,7 @@ class MainActivity : Activity() {
         updateNextAlarm()
         monitor?.setVisible(true)
         battery?.setVisible(true)
+        manage?.setVisible(true)
         // After a restart of the phone or an update it needs a new start; if it's running, this does no harm.
         if (live.on && !allowed(LiveChannel.LIVE)) live.on = false
         if (live.batteryOn && !allowed(LiveChannel.BATTERY)) live.batteryOn = false
@@ -306,6 +311,7 @@ class MainActivity : Activity() {
         dialog?.dismiss()
         battery?.dismiss()
         monitor?.close()
+        manage?.close()
         try {
             unregisterReceiver(alarmChanged)
         } catch (e: IllegalArgumentException) {
@@ -931,6 +937,21 @@ class MainActivity : Activity() {
                 showMonitor()
             },
         ).also { battery = it }
+        screen.show()
+    }
+
+    /** Everything that's installed: what's probably just ballast, what's disabled, and switching either way. */
+    internal fun showManage() {
+        val screen = manage ?: ManageScreen(
+            activity = this,
+            store = store,
+            font = fontRegular,
+            dialogTheme = DIALOG_THEME,
+            nameOf = { packageName ->
+                repo.apps.firstOrNull { it.component.packageName == packageName && it.user == Process.myUserHandle() }?.let(::displayLabel)
+            },
+            openAppInfo = ::openAppInfo,
+        ).also { manage = it }
         screen.show()
     }
 
@@ -1692,6 +1713,7 @@ class MainActivity : Activity() {
                 MenuItem(getString(R.string.live_item, onOff(live.on)), glyph = R.drawable.ms_notifications) { showLive(::showLauncherSettings) },
                 // Only for those who have a helper to forget.
                 if (store.helperUsed || store.monitorUsed) reminderItem() else null,
+                MenuItem(getString(R.string.manage_title), glyph = R.drawable.ms_apps) { showManage() },
                 MenuItem(getString(R.string.setting_hidden, visibleKeys(store.hidden).size.toString()), glyph = R.drawable.ms_visibility_off) { showHiddenApps() },
                 MenuItem(getString(R.string.export_setup), glyph = R.drawable.ms_file_export) { pickExport() },
                 MenuItem(getString(R.string.import_setup), glyph = R.drawable.ms_file_open) { pickImport() },
@@ -1876,7 +1898,7 @@ class MainActivity : Activity() {
         dialog = d
     }
 
-    /** The licences that have to travel with the font, the menu icons and the Shizuku library. */
+    /** The licences that have to travel with the font, the menu icons and the Shizuku library, and where the app list is from. */
     private fun showLicences() {
         dialog?.dismiss()
         val builder = AlertDialog.Builder(this, DIALOG_THEME)
@@ -1891,6 +1913,8 @@ class MainActivity : Activity() {
             "Material Symbols (menu icons)\nCopyright Google LLC\nhttps://github.com/google/material-design-icons\n\n" +
                 (asset("Apache-2.0.txt") ?: "Apache License 2.0"),
             "Shizuku API\nhttps://github.com/RikkaApps/Shizuku-API\n\n" + (asset("MIT-Shizuku-API.txt") ?: "MIT License"),
+            "Universal Android Debloater Next Generation (list of apps)\n" +
+                "https://github.com/Universal-Debloater-Alliance/universal-android-debloater-next-generation\n\nGNU General Public License, version 3",
         ).joinToString("\n\n──────────\n\n")
         val body = TextView(ctx).apply {
             setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Small)

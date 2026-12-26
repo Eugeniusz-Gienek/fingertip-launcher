@@ -5,7 +5,7 @@ import android.os.Parcel
 /** What the launcher and the helper say to each other (over a plain Binder). */
 internal object Protocol {
     /** Raise this when anything below changes: a helper of another version gets replaced. */
-    const val VERSION = 4
+    const val VERSION = 5
     const val DESCRIPTOR = "io.github.eugeniusz_gienek.fingertip.monitor.Helper"
 
     const val SNAPSHOT = 1
@@ -25,6 +25,11 @@ internal object Protocol {
 
     /** An app's name, for those that Android hides from the launcher. */
     const val LABEL = 9
+
+    /** For "Manage apps": everything that's installed, the names of some of them, and switching one on or off. */
+    const val APPS = 10
+    const val LABELS = 11
+    const val SET_ENABLED = 12
 
     /** Provider calls from the helper to the launcher. */
     const val AUTHORITY_SUFFIX = ".monitor"
@@ -174,6 +179,46 @@ internal class ServiceUsage(
             types = p.readInt(),
             forMs = p.readLong(),
         )
+    }
+}
+
+/**
+ * One installed app, for "Manage apps". [installed]: false if it came with the phone, but was removed for
+ * this user. [fixed]: switched off by Android itself, and only Android may switch it on. [code]: false for those
+ * that only bring looks or settings for others. [opened]: when it was last on the screen, 0 if not in the last
+ * year or unknown. [apk] and [icon] are for its picture.
+ */
+internal class InstalledApp(
+    val packageName: String,
+    val uid: Int,
+    val system: Boolean,
+    val installed: Boolean,
+    val enabled: Boolean,
+    val fixed: Boolean,
+    val code: Boolean,
+    val opened: Long,
+    val apk: String,
+    val icon: Int,
+) {
+    fun write(p: Parcel) {
+        p.writeString(packageName)
+        p.writeInt(uid)
+        p.writeInt((if (system) 1 else 0) or (if (installed) 2 else 0) or (if (enabled) 4 else 0) or (if (code) 8 else 0) or (if (fixed) 16 else 0))
+        p.writeLong(opened)
+        p.writeString(apk)
+        p.writeInt(icon)
+    }
+
+    companion object {
+        fun read(p: Parcel): InstalledApp {
+            val packageName = p.readString() ?: ""
+            val uid = p.readInt()
+            val bits = p.readInt()
+            return InstalledApp(
+                packageName, uid, system = bits and 1 != 0, installed = bits and 2 != 0, enabled = bits and 4 != 0, fixed = bits and 16 != 0,
+                code = bits and 8 != 0, opened = p.readLong(), apk = p.readString() ?: "", icon = p.readInt(),
+            )
+        }
     }
 }
 

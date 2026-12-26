@@ -35,7 +35,7 @@ args = argparse.ArgumentParser()
 args.add_argument("apk")
 args.add_argument("--shizuku")
 args.add_argument("--out", default="device-test")
-args.add_argument("--only", default="", help="just these parts: screen, cost, live, battery, shizuku (separated by commas)")
+args.add_argument("--only", default="", help="just these parts: screen, cost, live, battery, manage, shizuku (separated by commas)")
 args.add_argument("--log-pictures", action="store_true", help="print the screenshots into the log (base64)")
 args = args.parse_args()
 os.makedirs(args.out, exist_ok=True)
@@ -148,6 +148,10 @@ def screen():
         if text and len(box) == 4:
             found.append((text, (box[0] + box[2]) // 2, (box[1] + box[3]) // 2))
     return found
+
+
+def texts_of(items):
+    return [t for t, _, _ in items]
 
 
 def tap(text, exact=True, seconds=15):
@@ -636,9 +640,6 @@ if want("battery"):
     print("== the battery as a notification")
     SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "make-battery-record.py")
 
-    def texts_of(items):
-        return [t for t, _, _ in items]
-
     def close_shade():
         sh("cmd statusbar collapse")
         time.sleep(1)
@@ -740,7 +741,9 @@ if want("battery"):
         browse("still")
         time.sleep(7)
         shade()
-        unfold("Now:" if folded == "battery" else "CPU ", "Collapse")
+        # Android unfolds the topmost one by itself now and then, and unfolded it always begins with the CPU.
+        if "Switch off" in texts_of(screen()):
+            unfold("CPU ", "Collapse")
         texts = texts_of(screen())
         print(f"  {folded}: " + " | ".join(texts)[:400])
         wants = {"CPU and battery": ("CPU ", "Now: −"), "CPU and memory": ("CPU ", "RAM "), "battery": ("Now: −", "Average: −")}[folded]
@@ -781,6 +784,102 @@ if want("battery"):
     print(sh("logcat -d -s FingertipLive | tail -8")[-1500:])
     sh("dumpsys battery reset")
     print(sh("logcat -d -s FingertipBattery FingertipHelper | grep -v beginning | tail -8")[-1500:])
+
+if want("manage"):
+    print("== managing apps")
+    # Somebody uses the calendar, so that's nothing to suggest.
+    sh("monkey -p com.google.android.calendar -c android.intent.category.LAUNCHER 1", timeout=30)
+    time.sleep(8)
+    home()
+    sh("input swipe 540 1750 540 1750 900")
+    time.sleep(1)
+    tap("Launcher settings")
+    picture("60-settings")
+    sh("logcat -c")
+    begin = time.time()
+    ok("the launcher's settings open it", tap("Manage apps"))
+    ok("it's there with what came with the phone", bool(shows("Came with the phone, safe to disable", 60)))
+    print(f"  after {time.time() - begin:.0f} s")
+    time.sleep(3)
+    texts = texts_of(screen())
+    print("  " + " | ".join(texts)[:900])
+    picture("61-ballast")
+    counts = {t: int(re.sub(r"\D", "", x.split("\n")[1])) for t in ("Likely bloatware", "All", "Disabled") for x in texts if x.startswith(t + "\n")}
+    everything = len(sh("pm list packages -u --user 0").split())
+    ok("the counts make sense", counts.get("All", 0) >= everything - 3 and 0 < counts.get("Likely bloatware", 0) < 100, f"{counts}, {everything} packages")
+
+    # Android itself switches one off after the start now and then (NFC, where there's none).
+    before = set(sh("pm list packages -d").split())
+
+    ok("what's in use isn't suggested", len(texts) > 10 and "Calendar" not in texts)
+
+    def off():
+        return set(sh("pm list packages -d").split()) - before
+
+    if ok("all of them are selected at once", tap("Select all")):
+        n = counts["Likely bloatware"]
+        ok("and counted", bool(shows(f"Selected: {n}")))
+        picture("62-selected")
+        tap("Disable")
+        ok("it asks first", bool(shows("Disable these apps?")) and not off())
+        picture("63-ask")
+        tap("Disable")
+        ok("done, and it says so", bool(shows(f"Disabled: {n}", 90)))
+        time.sleep(2)
+        picture("64-done")
+        ok("Android agrees", len(off()) == n, f"{len(off())} of {n}")
+        print("  " + " ".join(sorted(off())))
+        ok("undone in one go", tap("Undo"))
+        ok("Android agrees again", bool(wait_for("them", lambda: not off(), 60)), " ".join(sorted(off())))
+    tap(f"Disabled\n{counts.get('Disabled', 0)}")
+    time.sleep(2)
+    print("  " + " | ".join(texts_of(screen()))[:900])
+    picture("65-off")
+    tap(f"All\n{counts.get('All', 0)}")
+    time.sleep(2)
+    picture("66-all")
+
+    print("== removed for this user, by some other tool")
+    egg = "com.android.egg"
+    name = next(t for t in ("Android Easter Egg", "Android S Easter Egg") if t in texts)
+    sh(f"pm uninstall --user 0 {egg}")
+    ok("it's gone", egg not in sh(f"pm list packages --user 0 {egg}"))
+    home()
+    sh("input swipe 540 1750 540 1750 900")
+    time.sleep(1)
+    tap("Launcher settings")
+    tap("Manage apps")
+    shows("Came with the phone, safe to disable", 60)
+    tap(f"Disabled\n{counts.get('Disabled', 0) + 1}")
+    ok("listed as removed", bool(shows("Removed")))
+    tap(name)
+    tap("Enable")
+    ok("and back again", bool(wait_for("it", lambda: egg in sh(f"pm list packages --user 0 {egg}"), 30)))
+    tap(f"All\n{counts.get('All', 0)}")
+    tap("Search apps")
+    sh("input text systemui")
+    time.sleep(3)
+    sh("input keyevent KEYCODE_BACK")
+    time.sleep(1)
+    print("  " + " | ".join(texts_of(screen()))[:500])
+    tap("System UI", seconds=8)
+    ok("the phone's own parts are locked, and it says why", bool(shows("may not even start")))
+    picture("67-locked")
+    sh("input keyevent KEYCODE_BACK")
+    for language in ("pl", "de"):
+        sh(f"cmd locale set-app-locales {PKG} --user 0 --locales {language}")
+        time.sleep(2)
+        home()
+        sh("input swipe 540 1750 540 1750 900")
+        time.sleep(1)
+        tap({"pl": "Ustawienia launchera", "de": "Launcher-Einstellungen"}[language])
+        tap({"pl": "Zarządzaj aplikacjami", "de": "Apps verwalten"}[language])
+        time.sleep(12)
+        picture(f"68-{language}")
+    sh(f"cmd locale set-app-locales {PKG} --user 0 --locales en")
+    time.sleep(3)
+    home()
+    print(sh("logcat -d -s FingertipHelper AndroidRuntime | grep -v beginning | tail -12")[-1800:])
 
 if want("shizuku"):
     print("== stopping the helper from the screen")
@@ -857,7 +956,6 @@ if want("shizuku"):
         time.sleep(5)  # Android writes that down with a delay
 
         print("== after a restart of the phone")
-        sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")  # if the live notification's part didn't get it already
         had_live = live_on()
         # Or Shizuku tries to start itself over Wi-Fi, and Android's question about that covers the screen.
         sh(f"am force-stop {SHIZUKU}; pm disable-user --user 0 {SHIZUKU}; pkill shizuku_server; settings put global adb_wifi_enabled 0")
@@ -877,6 +975,8 @@ if want("shizuku"):
             time.sleep(4)
         home()
         ok("the helper is gone, as expected", not helper_pid())
+        # If the live notification's part didn't get it already. Android 13 forgets it over a restart if it comes from here.
+        sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
         if had_live:
             ok("the live notification is back", bool(wait_for("it", live_on, 20)))
             texts = [t for t, _, _ in shade()]

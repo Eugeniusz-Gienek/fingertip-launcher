@@ -67,6 +67,18 @@ internal object HelperClient {
     fun label(packageName: String): String? =
         ask(Protocol.LABEL, { it.writeString(packageName) }) { it.readString() }?.takeIf { it.isNotBlank() && it != packageName }
 
+    /** Everything that's installed; null without a helper. */
+    fun apps(): List<InstalledApp>? = ask(Protocol.APPS, {}) { p -> List(p.readInt()) { InstalledApp.read(p) } }
+
+    /** The names of these apps, "" for those that don't have one. */
+    fun labels(packages: List<String>): List<String>? = ask(Protocol.LABELS, { it.writeStringList(packages) }) { it.createStringArrayList() }
+
+    /** Switches a whole app on or off. "" if it worked, what Android said if it didn't; null if the helper is gone. */
+    fun setEnabled(packageName: String, on: Boolean): String? = ask(Protocol.SET_ENABLED, {
+        it.writeString(packageName)
+        it.writeInt(if (on) 1 else 0)
+    }) { it.readString() }
+
     fun quit() {
         ask(Protocol.QUIT, {}) { }
     }
