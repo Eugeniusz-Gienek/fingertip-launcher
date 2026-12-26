@@ -12,8 +12,9 @@ import io.github.eugeniusz_gienek.fingertip.manage.Rules
 
 /**
  * The helper's working part: keeps the record going and answers the launcher, and only the
- * launcher ([launcherUid]). It can read what's running, what's installed, how the battery is and who keeps the phone awake, force-stop
- * an app, disable or enable one, and give the launcher usage access when you ask for it there; nothing else.
+ * launcher ([launcherUid]). It can read what's running, what's installed, how the battery is and who keeps
+ * the phone awake, force-stop an app, disable or enable one, and give the launcher usage access when you ask
+ * for it there; nothing else.
  */
 internal class HelperServer(
     private val sys: SystemCalls,

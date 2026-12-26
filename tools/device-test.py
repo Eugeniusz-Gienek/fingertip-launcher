@@ -203,11 +203,39 @@ def picture(name, top=None):
         sys.stdout.flush()
 
 
-def open_monitor():
-    home()
-    sh("input swipe 540 1750 540 1750 900")
-    time.sleep(1)
-    return tap("What's running")
+def record_trouble():
+    """What went wrong with the launcher's battery record so far, as it says itself."""
+    return re.findall(r"W FingertipBattery: ((?!\s*at ).*)", sh("logcat -d -s FingertipBattery").replace("\tat ", " at "))
+
+
+def use_record(*how):
+    """
+    Puts a made-up battery record in place of the launcher's. Android starts a home app again as soon as it's
+    stopped, so everything lies ready before, and the swap itself takes a moment only: a launcher that has the
+    old file open would keep it, and couldn't write anymore.
+    """
+    data = f"/data/data/{PKG}/databases"
+    seed = os.path.join(os.path.dirname(os.path.abspath(__file__)), "make-battery-record.py")
+    subprocess.run([sys.executable, seed, f"{args.out}/battery.db", *how], check=True)
+    adb("push", f"{args.out}/battery.db", "/data/local/tmp/battery.db")
+    before = len(record_trouble())
+    sh(f"su 0 sh -c 'cp /data/local/tmp/battery.db {data}/ready.db; chown $(stat -c %U:%G {data}) {data}/ready.db; "
+       f"restorecon {data}/ready.db; rm /data/local/tmp/battery.db; "
+       f"am force-stop {PKG}; rm -f {data}/battery.db*; mv {data}/ready.db {data}/battery.db'")
+    time.sleep(3)
+    trouble = record_trouble()[before:]
+    ok("the launcher takes over the made-up record", not trouble, " | ".join(trouble)[:600])
+
+
+def open_monitor(tries=3):
+    for _ in range(tries):
+        home()
+        sh("input swipe 540 1750 540 1750 900")
+        time.sleep(1)
+        if tap("What's running"):
+            return True
+        time.sleep(5)  # still busy with the installation, say
+    return False
 
 
 def swipe_up():
@@ -341,8 +369,12 @@ if want("screen"):
     print("  Android says: " + sh("dumpsys activity services | grep -B30 'isForeground=true' | grep -E 'ServiceRecord|isForeground'").replace("\n", " "))
     open_monitor()
     swipe_up()
-    tap("Services")
-    time.sleep(4)
+    for _ in range(3):
+        tap("Services")
+        time.sleep(4)
+        # A tap on a page that still moves only stops it.
+        if any(t.endswith("services") and t != "Google Play services" for t, _, _ in screen()):
+            break
     picture("6-services")
     rows = [t for t, _, _ in screen()]
     print("  " + " | ".join(rows))
@@ -585,11 +617,7 @@ if want("battery"):
     time.sleep(1)
 
     print("== with a year on record")
-    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "make-battery-record.py"), f"{args.out}/battery.db"], check=True)
-    sh(f"am force-stop {PKG}")
-    adb("push", f"{args.out}/battery.db", "/data/local/tmp/battery.db")
-    print(sh(f"su 0 sh -c 'rm -f {DATA}/battery.db*; cp /data/local/tmp/battery.db {DATA}/battery.db; "
-             f"chown $(stat -c %U:%G {DATA}) {DATA}/battery.db; restorecon {DATA}/battery.db; rm /data/local/tmp/battery.db'"))
+    use_record()
     sh("dumpsys battery set level 54")
     wait_for("the helper", helper_pid, 20) or print(sh(COMMAND, timeout=90))
     time.sleep(3)
@@ -638,7 +666,6 @@ if want("battery"):
     time.sleep(3)
 
     print("== the battery as a notification")
-    SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "make-battery-record.py")
 
     def close_shade():
         sh("cmd statusbar collapse")
@@ -655,11 +682,7 @@ if want("battery"):
     before = cost()
     # Emulators have a charge counter that never moves: the made-up record ends exactly there.
     counter = rows[-1][1]
-    subprocess.run([sys.executable, SEED, f"{args.out}/battery.db", str(counter)], check=True)
-    sh(f"am force-stop {PKG}")
-    adb("push", f"{args.out}/battery.db", "/data/local/tmp/battery.db")
-    sh(f"su 0 sh -c 'rm -f {DATA}/battery.db*; cp /data/local/tmp/battery.db {DATA}/battery.db; "
-       f"chown $(stat -c %U:%G {DATA}) {DATA}/battery.db; restorecon {DATA}/battery.db; rm /data/local/tmp/battery.db'")
+    use_record(str(counter))
     open_battery()
     time.sleep(2)
     tap("Battery notification")
@@ -787,8 +810,6 @@ if want("battery"):
 
 if want("sleep"):
     print("== who keeps the phone awake")
-    DATA = f"/data/data/{PKG}/databases"
-    SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "make-battery-record.py")
 
     def battery_page():
         home()
@@ -806,17 +827,13 @@ if want("sleep"):
         return False
 
     sh("dumpsys battery unplug; dumpsys battery set status 3; dumpsys battery set level 60; dumpsys batterystats --reset")
-    sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS")
+    sh(f"pm grant {PKG} android.permission.POST_NOTIFICATIONS; cmd appops set {PKG} GET_USAGE_STATS allow")
     battery_page()
     if any(t == "Start recording" for t, _, _ in screen()):
         tap("Start recording")
         time.sleep(2)
     # A night in which something kept the phone from sleeping, in place of the record.
-    subprocess.run([sys.executable, SEED, f"{args.out}/battery.db", "--awake"], check=True)
-    sh(f"am force-stop {PKG}")
-    adb("push", f"{args.out}/battery.db", "/data/local/tmp/battery.db")
-    print(sh(f"su 0 sh -c 'rm -f {DATA}/battery.db*; cp /data/local/tmp/battery.db {DATA}/battery.db; "
-             f"chown $(stat -c %U:%G {DATA}) {DATA}/battery.db; restorecon {DATA}/battery.db; rm /data/local/tmp/battery.db'"))
+    use_record("--awake")
     home()
     wait_for("the helper", helper_pid, 20) or print(sh(COMMAND, timeout=90))
     time.sleep(5)
@@ -845,7 +862,13 @@ if want("sleep"):
     print("  " + " | ".join(texts))
     picture("71-sleep")
     ok("it names who did it, and why", BURNER_NAME in texts and any(t.startswith("Sound") for t in texts))
-    tap(BURNER_NAME)
+    # It can also be in the list above, of what used the battery.
+    items = screen()
+    heading = next((y for t, _, y in items if t.startswith("What kept it awake")), 0)
+    row = next(((x, y) for t, x, y in items if t == BURNER_NAME and y > heading), None)
+    if row:
+        sh(f"input tap {row[0]} {row[1]}")
+        time.sleep(1.5)
     ok("with something to do about it", bool(shows("played or recorded sound")) and any(t.lower() == "app info" for t, _, _ in screen()))
     picture("72-sleep-why")
     sh("input keyevent BACK")
