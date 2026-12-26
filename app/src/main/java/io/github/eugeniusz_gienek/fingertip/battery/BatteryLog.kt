@@ -14,6 +14,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
@@ -145,6 +146,9 @@ internal object BatteryLog {
     private val thread by lazy { HandlerThread("battery").apply { start() } }
     private val handler by lazy { Handler(thread.looper) }
 
+    /** For tests, which make time pass on it. */
+    internal val looper: Looper get() = thread.looper
+
     private var context: Context? = null
     private var db: BatteryDb? = null
     private var last: Sample? = null
@@ -213,6 +217,27 @@ internal object BatteryLog {
             save(app)
             val samples = guard { open(app).samples(System.currentTimeMillis() - KEEP_MS) }.orEmpty()
             use(samples, guard { open(app).charges() }.orEmpty())
+        }
+    }
+
+    /** For tests: a record made up beforehand. */
+    internal fun write(from: Context, samples: List<Sample>) {
+        handler.post {
+            guard {
+                open(from.applicationContext).add(samples)
+                open(from.applicationContext).keep(BatteryMath.charges(samples))
+            }
+        }
+    }
+
+    /** For tests, which share one process but not their files. */
+    internal fun reset() {
+        handler.post {
+            context = null
+            last = null
+            waiting.clear()
+            db?.close()
+            db = null
         }
     }
 

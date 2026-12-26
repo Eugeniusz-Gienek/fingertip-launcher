@@ -1,0 +1,520 @@
+package io.github.eugeniusz_gienek.fingertip
+
+import android.app.AlertDialog
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.Intent
+import android.os.BatteryManager
+import android.os.Looper
+import android.os.Process
+import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import io.github.eugeniusz_gienek.fingertip.battery.Battery
+import io.github.eugeniusz_gienek.fingertip.battery.BatteryLog
+import io.github.eugeniusz_gienek.fingertip.battery.BatteryMath
+import io.github.eugeniusz_gienek.fingertip.battery.BatteryReport
+import io.github.eugeniusz_gienek.fingertip.battery.BatterySettings
+import io.github.eugeniusz_gienek.fingertip.battery.Charge
+import io.github.eugeniusz_gienek.fingertip.battery.ColumnsView
+import io.github.eugeniusz_gienek.fingertip.battery.HealthView
+import io.github.eugeniusz_gienek.fingertip.battery.Sample
+import io.github.eugeniusz_gienek.fingertip.battery.UsageMark
+import io.github.eugeniusz_gienek.fingertip.monitor.HelperClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlertDialog
+import org.robolectric.shadows.ShadowDialog
+import java.time.Duration
+import java.time.ZoneId
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+
+private const val MIN = 60_000L
+private const val HOUR = 60 * MIN
+private const val DAY = 24 * HOUR
+
+/** A made-up battery: use it, charge it, let time pass, and get the samples the launcher would have written. */
+private class Pretend(var time: Long, val capacity: Int, var charge: Double, val boot: Int = 1) {
+    val samples = mutableListOf<Sample>()
+    private var elapsed = 1_000_000L
+    private var awake = 500_000L
+
+    /** [rate]: µAh per hour, going out if negative. Asleep for [asleep] of the time. */
+    fun go(ms: Long, rate: Double, screen: Boolean, plugged: Boolean = false, asleep: Double = 0.0, watts: Double = 10.0, tenths: Int = 300) {
+        var left = ms
+        while (left > 0) {
+            sample(screen, plugged, watts, tenths)
+            val step = minOf(MIN, left)
+            time += step
+            elapsed += step
+            awake += (step * (1 - asleep)).toLong()
+            charge = (charge + rate * step / HOUR).coerceIn(0.0, capacity.toDouble())
+            left -= step
+        }
+    }
+
+    fun sample(screen: Boolean, plugged: Boolean, watts: Double = 1.0, tenths: Int = 300) {
+        samples += Sample(
+            time, elapsed, awake, boot, charge.toInt(), (charge * 100 / capacity + 1e-9).toInt(), tenths, 4000, (watts / 4 * 1_000_000).toInt(), plugged, screen,
+        )
+    }
+}
+
+class BatteryMathTest {
+    private val start = 1_700_000_000_000L
+
+    private fun near(expected: Double, actual: Double, off: Double) = assertTrue("$actual, expected $expected", abs(actual - expected) <= off)
+
+    @Test
+    fun measuresTheCapacityFromOneCharge() {
+        // Worn: holds 4500 of its 5000 mAh.
+        val b = Pretend(start, 4_500_000, 1_350_000.0)
+        b.go(20 * MIN, -300_000.0, screen = true)
+        b.go(2 * HOUR, 1_500_000.0, screen = false, plugged = true)
+        b.sample(screen = true, plugged = false)
+        val c = BatteryMath.charges(b.samples).single()
+        near(4_500_000.0, c.capacity.toDouble(), 45_000.0)
+        assertEquals(27, c.fromLevel)
+        assertEquals(94, c.toLevel)
+        near(3_000_000.0, c.gained.toDouble(), 30_000.0)
+        near(10.0, c.peakWatts, 0.01)
+        assertEquals(2 * HOUR, c.ms)
+        assertTrue(c.power.size > 100)
+    }
+
+    @Test
+    fun aShortChargeTellsNothingAboutHealth() {
+        val b = Pretend(start, 5_000_000, 2_500_000.0)
+        b.go(30 * MIN, 1_500_000.0, screen = false, plugged = true)
+        b.sample(screen = true, plugged = false)
+        val c = BatteryMath.charges(b.samples).single()
+        assertEquals(0, c.capacity)
+        assertEquals(15, c.points)
+    }
+
+    @Test
+    fun longChargesCountMore() {
+        fun charge(points: Int, capacity: Int) = Charge(0, 1, 1, 0, points, 0, capacity, 0, 0.0)
+        assertEquals(0, BatteryMath.capacityNow(emptyList()))
+        assertEquals(4_200_000, BatteryMath.capacityNow(listOf(charge(30, 4_800_000), charge(90, 4_000_000), charge(10, 0))))
+    }
+
+    @Test
+    fun aWobblingCableIsOneCharge() {
+        val b = Pretend(start, 5_000_000, 1_000_000.0)
+        b.go(20 * MIN, 1_500_000.0, screen = false, plugged = true)
+        b.go(1 * MIN, -100_000.0, screen = false)
+        b.go(40 * MIN, 1_500_000.0, screen = false, plugged = true)
+        b.go(5 * HOUR, -100_000.0, screen = false)
+        b.go(30 * MIN, 1_500_000.0, screen = false, plugged = true)
+        assertEquals(listOf(20 to 49, 40 to 54), BatteryMath.charges(b.samples).map { it.fromLevel to it.toLevel })
+    }
+
+    @Test
+    fun wearIsMostlyTheLastPercents() {
+        near(1.0, BatteryMath.wear(0, 100), 0.0001)
+        near(0.5, BatteryMath.wear(0, 90), 0.05) // 0.1 V less: half
+        assertTrue(BatteryMath.wear(20, 80) < 0.3)
+        assertTrue(BatteryMath.wear(80, 100) > BatteryMath.wear(20, 80))
+        assertEquals(0.0, BatteryMath.wear(80, 80), 0.0)
+        assertEquals(0.0, BatteryMath.wear(90, 80), 0.0)
+        var last = -1.0
+        for (l in 0..100) BatteryMath.wear(0, l).let { assertTrue("at $l", it > last || l == 0); last = it }
+    }
+
+    @Test
+    fun screenOnAndOffAreToldApart() {
+        val b = Pretend(start, 5_000_000, 5_000_000.0)
+        b.go(1 * HOUR, 1_000_000.0, screen = false, plugged = true)
+        b.go(2 * HOUR, -500_000.0, screen = true)
+        b.go(6 * HOUR, -25_000.0, screen = false, asleep = 0.9)
+        b.sample(screen = true, plugged = false)
+        val r = BatteryMath.sinceCharge(b.samples)!!
+        val d = BatteryMath.drain(b.samples.subList(r.first, r.last + 1), emptyList())
+        assertEquals(2 * HOUR, d.on.ms)
+        assertEquals(6 * HOUR, d.off.ms)
+        near(500_000.0, d.on.rate, 1_000.0)
+        near(25_000.0, d.off.rate, 200.0)
+        near(0.9, d.off.asleep.toDouble() / d.off.ms, 0.01)
+        assertTrue(d.apps.isEmpty())
+    }
+
+    @Test
+    fun whatAnAppUsedIsWhatWasLostWhileItWasOnTheScreen() {
+        val b = Pretend(start, 5_000_000, 5_000_000.0)
+        b.go(30 * MIN, -300_000.0, screen = true)
+        b.go(30 * MIN, -1_200_000.0, screen = true)
+        b.go(30 * MIN, -20_000.0, screen = false)
+        b.sample(screen = true, plugged = false)
+        val marks = listOf(
+            UsageMark(start - HOUR, true, "reader"),
+            UsageMark(start + 30 * MIN, true, "game"),
+            UsageMark(start + 60 * MIN, false, "game"),
+        )
+        val d = BatteryMath.drain(b.samples, marks)
+        assertEquals(listOf("game", "reader"), d.apps.map { it.app })
+        near(600_000.0, d.apps[0].used, 2_000.0)
+        near(150_000.0, d.apps[1].used, 2_000.0)
+        assertEquals(30 * MIN, d.apps[0].ms)
+    }
+
+    @Test
+    fun aGapInTheRecordIsFilledFromAndroidsMemory() {
+        // The launcher wasn't around for two hours: one with the screen on, one with it off.
+        val b = Pretend(start, 5_000_000, 5_000_000.0)
+        b.sample(screen = true, plugged = false)
+        b.time += 2 * HOUR
+        b.charge -= 640_000
+        val samples = b.samples + Sample(b.time, 1_000_000 + 2 * HOUR, 500_000 + HOUR, 1, b.charge.toInt(), 87, 300, 4000, 1, false, true)
+        val d = BatteryMath.drain(samples, listOf(UsageMark(start, true, "video"), UsageMark(start + HOUR, false, null)))
+        assertEquals(HOUR, d.on.ms)
+        assertEquals(HOUR, d.off.ms)
+        near(600_000.0, d.on.used, 1.0)
+        near(40_000.0, d.off.used, 1.0)
+        assertEquals(HOUR, d.off.asleep)
+        assertEquals("video", d.apps.single().app)
+    }
+
+    @Test
+    fun aClockThatWasSetDoesNotConfuseIt() {
+        val b = Pretend(start, 5_000_000, 5_000_000.0)
+        b.go(HOUR, -500_000.0, screen = true)
+        b.time -= 3 * DAY
+        b.go(HOUR, -500_000.0, screen = true)
+        b.sample(screen = true, plugged = false)
+        val d = BatteryMath.drain(b.samples, emptyList())
+        near(2.0 * HOUR, d.on.ms.toDouble(), 2.0 * MIN)
+    }
+
+    @Test
+    fun unitsAreSortedOut() {
+        val milli = listOf(3000, 3100).map { Sample(it.toLong(), 0, 0, 1, it, 60, 0, 0, 0, false, true) }
+        assertEquals(listOf(3_000_000, 3_100_000), BatteryMath.normalize(milli, 5_000_000).map { it.charge })
+        // A phone that always says the same doesn't know: the level has to do.
+        val stuck = listOf(60, 62).map { Sample(it.toLong(), 0, 0, 1, 1234, it, 0, 0, 0, false, true) }
+        assertEquals(listOf(3_000_000, 3_100_000), BatteryMath.normalize(stuck, 5_000_000).map { it.charge })
+        assertEquals(4.0, Sample(0, 0, 0, 1, 0, 0, 0, 4000, -1_000_000, false, true).watts, 1e-9)
+        assertEquals(4.0, Sample(0, 0, 0, 1, 0, 0, 0, 4000, 1_000, false, true).watts, 1e-9)
+    }
+
+    /** Three weeks: every day down from 90 to about 30 and back up. */
+    private fun weeks(capacity: Int = 4_600_000) = Pretend(start, capacity, capacity * 0.9).apply {
+        repeat(21) {
+            go(4 * HOUR, -capacity * 0.13, screen = true, watts = 2.5)
+            go(12 * HOUR, -capacity * 0.007, screen = false, asleep = 0.85, watts = 0.1)
+            val missing = capacity * 0.9 - charge
+            go(2 * HOUR, missing / 2, screen = false, plugged = true, watts = 18.0, tenths = 370)
+            go(6 * HOUR, 0.0, screen = false, plugged = true, watts = 0.0)
+        }
+        go(3 * HOUR, -capacity * 0.13, screen = true)
+        sample(screen = true, plugged = false)
+    }
+
+    @Test
+    fun theReportAddsUp() {
+        val r = BatteryReport.make(weeks().samples, emptyList(), 5000, ZoneId.of("Europe/Warsaw")) { _, _ -> emptyList() }
+        assertTrue(r.tells)
+        near(4_600_000.0, r.capacity.toDouble(), 46_000.0)
+        assertEquals(r.capacity, r.full)
+        assertEquals(21, r.charges.size)
+        assertEquals(21, r.measured.size)
+        assertFalse(r.charging)
+        near(13.0, r.onRate, 0.3)
+        near(0.7, r.offRate, 0.1)
+        assertEquals(BatteryReport.DAYS, r.days.size)
+        assertTrue(r.days.first().used == 0.0)
+        near(60.0, r.percent(r.days[r.days.size - 5].used), 3.0)
+        near(3.0 * HOUR, r.drain!!.on.ms.toDouble(), 1.0 * MIN)
+        assertEquals(start, r.since)
+        // The same charges kept from earlier don't count twice.
+        val again = BatteryReport.make(weeks().samples, r.charges, 5000, ZoneId.of("Europe/Warsaw")) { _, _ -> emptyList() }
+        assertEquals(21, again.charges.size)
+    }
+
+    @Test
+    fun withoutACounterThereIsNoHealth() {
+        val samples = weeks().samples.map { Sample(it.time, it.elapsed, it.awake, it.boot, 0, it.level, it.tenths, it.millivolts, 0, it.plugged, it.screenOn) }
+        val r = BatteryReport.make(samples, emptyList(), 0, ZoneId.of("UTC")) { _, _ -> emptyList() }
+        assertFalse(r.tells)
+        assertEquals(0, r.capacity)
+        assertEquals(0, r.design)
+        assertEquals(21, r.charges.size)
+        assertTrue(r.measured.isEmpty())
+        near(13.0, r.onRate, 0.5)
+    }
+
+    @Test
+    fun nothingRecordedNothingClaimed() {
+        val r = BatteryReport.make(emptyList(), emptyList(), 5000, ZoneId.of("UTC")) { _, _ -> emptyList() }
+        assertEquals(0L, r.since)
+        assertNull(r.drain)
+        assertTrue(r.charges.isEmpty() && r.days.isEmpty())
+        assertEquals(5_000_000, r.full)
+    }
+}
+
+/** Recording, and the screen itself. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class BatteryScreenTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+    private val settings get() = BatterySettings(app)
+
+    @Before
+    fun fresh() {
+        HelperClient.onChange = null
+        HelperClient.forget()
+        app.getSharedPreferences("fingertip", Context.MODE_PRIVATE).edit().clear().commit()
+        BatteryLog.reset()
+        plug(level = 80, plugged = false)
+    }
+
+    @After
+    fun stop() = BatteryLog.reset()
+
+    private fun plug(level: Int, plugged: Boolean, charge: Int = level * 46_000) {
+        shadowOf(app.getSystemService(BatteryManager::class.java)).apply {
+            setIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER, charge)
+            setIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW, -400_000)
+        }
+        @Suppress("DEPRECATION")
+        app.sendStickyBroadcast(
+            Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_LEVEL, level).putExtra(BatteryManager.EXTRA_SCALE, 100)
+                .putExtra(BatteryManager.EXTRA_TEMPERATURE, 312).putExtra(BatteryManager.EXTRA_VOLTAGE, 4000)
+                .putExtra(BatteryManager.EXTRA_PLUGGED, if (plugged) BatteryManager.BATTERY_PLUGGED_AC else 0)
+                .putExtra(BatteryManager.EXTRA_CYCLE_COUNT, 412),
+        )
+        settle()
+    }
+
+    /** Lets the recorder's thread and the main thread finish what they have. */
+    private fun settle() {
+        repeat(3) {
+            shadowOf(Looper.getMainLooper()).idle()
+            shadowOf(BatteryLog.looper).idle()
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun record(): Pair<List<Sample>, List<Charge>> {
+        var out: Pair<List<Sample>, List<Charge>>? = null
+        val done = CountDownLatch(1)
+        BatteryLog.read(app) { samples, charges ->
+            out = samples to charges
+            done.countDown()
+        }
+        settle()
+        assertTrue(done.await(5, TimeUnit.SECONDS))
+        return out!!
+    }
+
+    private fun home(): MainActivity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+
+    private fun texts(): List<String> {
+        val out = mutableListOf<String>()
+        fun walk(v: View) {
+            if (v.visibility != View.VISIBLE) return
+            if (v is TextView) out += v.text.toString()
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(ShadowDialog.getLatestDialog().window!!.decorView)
+        return out
+    }
+
+    private fun <T : View> views(type: Class<T>): List<T> {
+        val out = mutableListOf<T>()
+        fun walk(v: View) {
+            if (type.isInstance(v)) out += type.cast(v)!!
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(ShadowDialog.getLatestDialog().window!!.decorView)
+        return out
+    }
+
+    private fun tap(id: Int) {
+        views(TextView::class.java).first { it.text.toString() == app.getString(id) }.performClick()
+        settle()
+    }
+
+    private fun shown(id: Int, vararg args: Any) = assertTrue("${app.getString(id, *args)} in ${texts()}", texts().any { app.getString(id, *args) in it })
+
+    @Test
+    fun nothingIsWrittenUntilYouSaySo() {
+        val a = home()
+        plug(79, plugged = false)
+        assertTrue(record().first.isEmpty())
+        a.showBattery()
+        settle()
+        shown(R.string.bat_record_title)
+        assertTrue(texts().toString(), "79%" in texts())
+        shown(R.string.bat_android_cycles, "412")
+        tap(R.string.bat_record_start)
+        assertTrue(settings.record)
+        assertEquals(79, record().first.single().level)
+        shown(R.string.bat_health_wait, "25%")
+        shown(R.string.bat_charge_none)
+        shown(R.string.bat_record_on)
+        tap(R.string.bat_record_stop)
+        assertFalse(settings.record)
+        plug(78, plugged = false)
+        assertEquals(1, record().first.size)
+        shown(R.string.bat_record_off)
+    }
+
+    @Test
+    fun writesDownWhatMatters() {
+        BatteryLog.start(app)
+        settle()
+        assertEquals(1, record().first.size)
+        plug(80, plugged = false) // nothing new
+        assertEquals(1, record().first.size)
+        plug(79, plugged = false)
+        plug(79, plugged = true)
+        plug(80, plugged = true)
+        assertEquals(listOf(80, 79, 79, 80), record().first.map { it.level })
+        assertEquals(listOf(false, false, true, true), record().first.map { it.plugged })
+        shadowOf(BatteryLog.looper).idleFor(Duration.ofMinutes(5))
+        assertTrue(record().first.size.toString(), record().first.size >= 8)
+        // Unplugged: the charge is noted for good.
+        for (l in 81..90) plug(l, plugged = true)
+        plug(90, plugged = false)
+        val c = record().second.single()
+        assertEquals(79 to 90, c.fromLevel to c.toLevel)
+        BatteryLog.clear(app)
+        assertTrue(record().let { it.first.isEmpty() && it.second.isEmpty() })
+    }
+
+    /** Fills the record with ten days of an ordinary phone, up to now. */
+    private fun tenDays(): Long {
+        val days = 10
+        val end = System.currentTimeMillis()
+        val b = Pretend(end - days * DAY - 2 * HOUR, 4_600_000, 4_140_000.0)
+        repeat(days) {
+            b.go(4 * HOUR, -600_000.0, screen = true, watts = 2.5)
+            b.go(17 * HOUR, -30_000.0, screen = false, asleep = 0.85)
+            b.go(3 * HOUR, (4_140_000 - b.charge) / 3, screen = false, plugged = true, watts = 18.0, tenths = 365)
+        }
+        b.go(2 * HOUR, -600_000.0, screen = true)
+        b.sample(screen = true, plugged = false)
+        BatteryLog.write(app, b.samples)
+        settings.record = true
+        settings.design = 5000
+        return end
+    }
+
+    @Test
+    fun showsHealthChargeDrainAndHistory() {
+        tenDays()
+        val a = home()
+        a.showBattery()
+        settle()
+        val all = texts()
+        assertTrue(all.toString(), "92%" in all)
+        shown(R.string.bat_design, "5,000 mAh")
+        shown(R.string.bat_measured, "10")
+        shown(R.string.bat_charge_last)
+        assertTrue(all.toString(), all.any { "→ 90%" in it && "mAh" in it && "18" in it })
+        assertTrue(all.toString(), all.any { it.startsWith("Wear") && "Up to 100%" in it })
+        shown(R.string.bat_screen_on)
+        shown(R.string.bat_since)
+        shown(R.string.bat_history)
+        // Without usage access: how to get it, both ways out.
+        shown(R.string.bat_usage_text)
+        shown(R.string.bat_usage_settings)
+        assertFalse(app.getString(R.string.bat_usage_helper) in all)
+        assertEquals(2, views(ColumnsView::class.java).size)
+        assertEquals(1, views(HealthView::class.java).size)
+        tap(R.string.bat_usage_settings)
+        assertEquals(Settings.ACTION_USAGE_ACCESS_SETTINGS, shadowOf(app).nextStartedActivity.action)
+    }
+
+    @Test
+    fun namesTheAppsOnceItMay() {
+        val end = tenDays()
+        shadowOf(app.getSystemService(AppOpsManager::class.java))
+            .setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), app.packageName, AppOpsManager.MODE_ALLOWED)
+        val usage = shadowOf(app.getSystemService(UsageStatsManager::class.java))
+        usage.addEvent("com.game", end - 2 * HOUR, UsageEvents.Event.ACTIVITY_RESUMED)
+        usage.addEvent("com.game", end - HOUR, UsageEvents.Event.ACTIVITY_PAUSED)
+        usage.addEvent("com.reader", end - HOUR, UsageEvents.Event.ACTIVITY_RESUMED)
+        assertTrue(Battery.usageAllowed(app))
+        val a = home()
+        a.showBattery()
+        settle()
+        assertTrue(texts().toString(), "com.game" in texts() && "com.reader" in texts())
+        shown(R.string.bat_apps_note)
+    }
+
+    @Test
+    fun yourOwnNumberForTheCapacityCounts() {
+        tenDays()
+        val a = home()
+        a.showBattery()
+        settle()
+        views(TextView::class.java).first { it.text.toString() == app.getString(R.string.bat_design, "5,000 mAh") }.performClick()
+        val d = ShadowAlertDialog.getLatestAlertDialog()
+        assertNotNull(d)
+        fun field(v: View): android.widget.EditText? = v as? android.widget.EditText ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { field(g.getChildAt(it)) } }
+        field(d.window!!.decorView)!!.setText("4600")
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        settle()
+        assertEquals(4600, settings.design)
+    }
+
+    @Test
+    fun deletingAsksFirst() {
+        tenDays()
+        val a = home()
+        a.showBattery()
+        settle()
+        tap(R.string.bat_record_delete)
+        assertTrue(record().first.isNotEmpty())
+        ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        settle()
+        assertTrue(record().second.isEmpty())
+        assertTrue(record().first.size <= 1) // the one just now
+    }
+
+    @Test
+    fun theHealthLineIsSmoothAndItsScaleRound() {
+        val s = HealthView.smooth(floatArrayOf(90f, 92f, 88f, 91f, 89f))
+        assertEquals(5, s.size)
+        assertTrue(s.all { it in 89f..91f })
+        assertEquals(80f, HealthView.scaleBottom(88f))
+        assertEquals(80f, HealthView.scaleBottom(90f))
+        assertEquals(100f, HealthView.scaleTop(92f))
+        assertEquals(110f, HealthView.scaleTop(103f))
+    }
+
+    @Test
+    fun goesBackAndForthWithWhatsRunning() {
+        val a = home()
+        a.showMonitor()
+        settle()
+        a.showBattery()
+        settle()
+        tap(R.string.mon_title)
+        a.perform(LauncherAction.BATTERY)
+        settle()
+        shown(R.string.bat_title)
+    }
+}
