@@ -335,4 +335,20 @@
     <string name="mon_stop_fix">アプリ情報で、強制停止、バッテリー使用の制限、無効化、アンインストールができます。</string>
     <string name="plugin_unreachable_fix">ユーザー補助サービスを一度オフにして、もう一度オンにしてみてください。</string>
     <string name="gesture_choose">別のアプリを選ぶ</string>
+    <string name="live_title">ライブ通知</string>
+    <string name="live_item">ライブ通知：%1$s</string>
+    <string name="live_graph">CPUグラフ：%1$s</string>
+    <string name="live_apps">負荷の高いアプリ：%1$s</string>
+    <string name="live_memory">RAMとスワップ：%1$s</string>
+    <string name="live_battery">バッテリーの温度と消費電力：%1$s</string>
+    <string name="live_status">ステータスバーの数字：%1$s</string>
+    <string name="live_status_cpu">CPU負荷</string>
+    <string name="live_status_ram">RAM使用率</string>
+    <string name="live_status_icon">なし（アイコンのみ）</string>
+    <string name="live_refresh">更新：%1$sごと</string>
+    <string name="live_explain">CPUとメモリを使っているアプリを、どの画面の上でもリアルタイムに表示</string>
+    <string name="live_need_helper">CPUとアプリの表示にはヘルパーが必要です。タップして起動します。</string>
+    <string name="live_blocked">AndroidがFingertip Launcherの通知をまだ許可していません。通知設定で許可してから戻ってください。</string>
+    <string name="live_switched_off">ライブ通知をオフにしました。「動作中のアプリ」のベルで元に戻せます。</string>
+    <string name="live_off">オフにする</string>
 </resources>

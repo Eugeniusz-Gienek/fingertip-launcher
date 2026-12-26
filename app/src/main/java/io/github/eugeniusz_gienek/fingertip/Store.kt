@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
+import io.github.eugeniusz_gienek.fingertip.monitor.LiveSettings
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -21,6 +22,7 @@ class Store(context: Context) {
 
     private val prefs: SharedPreferences = context.getSharedPreferences("fingertip", Context.MODE_PRIVATE)
     private val iconDir = File(context.filesDir, "icons")
+    private val live = LiveSettings(context)
 
     /** Home screen apps, in display order. */
     val favourites: MutableList<String> = readList(KEY_FAVOURITES)
@@ -280,6 +282,7 @@ class Store(context: Context) {
                     .put("dateTap", gestureDateTap),
             )
             .put("quickScroll", quickScroll)
+            .put("live", live.toJson())
             .put(
                 "look",
                 JSONObject()
@@ -358,6 +361,7 @@ class Store(context: Context) {
             gestureDoubleTap = if (json.optBoolean("doubleTapLock")) Gesture.of(LauncherAction.LOCK) else Gesture.NONE
         }
         quickScroll = json.optBoolean("quickScroll", quickScroll)
+        json.optJSONObject("live")?.let(live::fromJson)
         json.optJSONObject("look")?.let { look ->
             fun size(name: String, now: Float, range: ClosedFloatingPointRange<Float>) =
                 look.optDouble(name, now.toDouble()).toFloat().coerceIn(range)

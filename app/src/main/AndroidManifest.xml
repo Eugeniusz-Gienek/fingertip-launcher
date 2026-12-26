@@ -7,6 +7,11 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
+    <!-- Only for the live notification of "What's running". It's off until you switch it on. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <!--
         Only for "Rescue current wallpapers": Android 14+ shows an app the real wallpaper only with
         "All files access" AND photo access. Both are off until you allow them; photo access is
@@ -61,6 +66,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- "What's running" as a notification, kept up to date while the screen is on. -->
+        <service
+            android:name=".monitor.LiveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Shows CPU, memory and battery use live in a notification the user has switched on" />
+        </service>
 
         <!--
             "What's running": where the helper (a part of this APK running with adb's rights) hands

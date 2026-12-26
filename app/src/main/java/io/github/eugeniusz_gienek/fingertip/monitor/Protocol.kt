@@ -5,7 +5,7 @@ import android.os.Parcel
 /** What the launcher and the helper say to each other (over a plain Binder). */
 internal object Protocol {
     /** Raise this when anything below changes: a helper of another version gets replaced. */
-    const val VERSION = 1
+    const val VERSION = 2
     const val DESCRIPTOR = "io.github.eugeniusz_gienek.fingertip.monitor.Helper"
 
     const val SNAPSHOT = 1
@@ -13,6 +13,9 @@ internal object Protocol {
     const val PROCESSES = 3
     const val STOP = 4
     const val QUIT = 5
+
+    /** A small [Snapshot] for the live notification: only the busiest apps, no memory per app. */
+    const val LIVE = 6
 
     /** Provider calls from the helper to the launcher. */
     const val AUTHORITY_SUFFIX = ".monitor"
@@ -28,6 +31,7 @@ internal object Protocol {
 
     /** How many apps get their own line of history (the graph shows the biggest few of them). */
     const val MAX_SERIES = 8
+    const val LIVE_APPS = 3
 }
 
 /** What an app is doing, worked out from its most important process. */

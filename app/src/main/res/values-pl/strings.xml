@@ -335,4 +335,20 @@
     <string name="mon_stop_fix">W Informacjach o aplikacji możesz wymusić jej zatrzymanie, ograniczyć zużycie baterii, wyłączyć ją lub odinstalować.</string>
     <string name="plugin_unreachable_fix">Spróbuj wyłączyć i ponownie włączyć jej usługę ułatwień dostępu.</string>
     <string name="gesture_choose">Wybierz inną</string>
+    <string name="live_title">Powiadomienie na żywo</string>
+    <string name="live_item">Powiadomienie na żywo: %1$s</string>
+    <string name="live_graph">Wykres CPU: %1$s</string>
+    <string name="live_apps">Najbardziej zajęte aplikacje: %1$s</string>
+    <string name="live_memory">RAM i swap: %1$s</string>
+    <string name="live_battery">Temperatura i pobór mocy baterii: %1$s</string>
+    <string name="live_status">Liczba na pasku stanu: %1$s</string>
+    <string name="live_status_cpu">obciążenie CPU</string>
+    <string name="live_status_ram">zajęty RAM</string>
+    <string name="live_status_icon">brak, tylko ikona</string>
+    <string name="live_refresh">Odświeżanie: co %1$s</string>
+    <string name="live_explain">Kto używa CPU i pamięci, na żywo i nad każdą aplikacją</string>
+    <string name="live_need_helper">CPU i aplikacje wymagają pomocnika. Dotknij, aby go uruchomić.</string>
+    <string name="live_blocked">Android nie pozwala jeszcze Fingertip Launcher pokazywać powiadomień. Zezwól na nie w ustawieniach powiadomień i wróć tutaj.</string>
+    <string name="live_switched_off">Powiadomienie na żywo wyłączone. Dzwonek w „Co teraz działa” włączy je z powrotem.</string>
+    <string name="live_off">Wyłącz</string>
 </resources>

@@ -336,4 +336,20 @@
     <string name="mon_stop_fix">In App info you can force it to stop, limit its battery use, disable or uninstall it.</string>
     <string name="plugin_unreachable_fix">Try switching its accessibility service off and on again.</string>
     <string name="gesture_choose">Choose another</string>
+    <string name="live_title">Live notification</string>
+    <string name="live_item">Live notification: %1$s</string>
+    <string name="live_graph">CPU graph: %1$s</string>
+    <string name="live_apps">Busiest apps: %1$s</string>
+    <string name="live_memory">RAM and swap: %1$s</string>
+    <string name="live_battery">Battery temperature and power: %1$s</string>
+    <string name="live_status">Number in the status bar: %1$s</string>
+    <string name="live_status_cpu">CPU load</string>
+    <string name="live_status_ram">RAM in use</string>
+    <string name="live_status_icon">none, just an icon</string>
+    <string name="live_refresh">Refresh: every %1$s</string>
+    <string name="live_explain">Who uses the CPU and the memory, live and on top of any app</string>
+    <string name="live_need_helper">CPU and apps need the helper. Tap to start it.</string>
+    <string name="live_blocked">Android doesn\'t let Fingertip Launcher show notifications yet. Allow them in its notification settings, then come back.</string>
+    <string name="live_switched_off">Live notification switched off. The bell in “What\'s running” brings it back.</string>
+    <string name="live_off">Switch off</string>
 </resources>

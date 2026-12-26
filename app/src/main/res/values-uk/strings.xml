@@ -335,4 +335,20 @@
     <string name="mon_stop_fix">У розділі «Про застосунок» можна зупинити його примусово, обмежити використання акумулятора, вимкнути або видалити.</string>
     <string name="plugin_unreachable_fix">Спробуйте вимкнути й знову ввімкнути його службу спеціальних можливостей.</string>
     <string name="gesture_choose">Вибрати інший</string>
+    <string name="live_title">Живе сповіщення</string>
+    <string name="live_item">Живе сповіщення: %1$s</string>
+    <string name="live_graph">Графік CPU: %1$s</string>
+    <string name="live_apps">Найактивніші застосунки: %1$s</string>
+    <string name="live_memory">RAM і swap: %1$s</string>
+    <string name="live_battery">Температура й споживання акумулятора: %1$s</string>
+    <string name="live_status">Число в рядку стану: %1$s</string>
+    <string name="live_status_cpu">навантаження CPU</string>
+    <string name="live_status_ram">зайнята RAM</string>
+    <string name="live_status_icon">немає, лише значок</string>
+    <string name="live_refresh">Оновлення: кожні %1$s</string>
+    <string name="live_explain">Хто використовує CPU і пам’ять, наживо та поверх будь-якого застосунку</string>
+    <string name="live_need_helper">Для CPU й застосунків потрібен помічник. Торкніться, щоб запустити.</string>
+    <string name="live_blocked">Android ще не дозволяє Fingertip Launcher показувати сповіщення. Дозвольте їх у налаштуваннях сповіщень і поверніться сюди.</string>
+    <string name="live_switched_off">Живе сповіщення вимкнено. Дзвіночок у «Що зараз працює» поверне його.</string>
+    <string name="live_off">Вимкнути</string>
 </resources>

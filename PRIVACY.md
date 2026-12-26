@@ -20,6 +20,9 @@ memory, saves nothing, and only answers the launcher. adb's rights would include
 helper has no code for that. It ends when you stop it, when the phone restarts and when the launcher is
 uninstalled.
 
+The live notification shows the same numbers. It's off until you switch it on, it isn't shown on the
+lock screen and it isn't passed on to watches and the like.
+
 Fingertip Actions has an accessibility service because that's the only way Android lets an app lock
 the screen or open the power menu. It listens to no events and can't see what's on the screen, and
 it only does something when Fingertip Launcher asks it to.

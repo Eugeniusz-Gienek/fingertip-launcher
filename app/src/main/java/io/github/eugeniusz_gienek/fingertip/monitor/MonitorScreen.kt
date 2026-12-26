@@ -13,9 +13,6 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.text.LineBreaker
-import android.icu.text.MeasureFormat
-import android.icu.text.NumberFormat
-import android.icu.util.Measure
 import android.icu.util.MeasureUnit
 import android.net.Uri
 import android.os.Handler
@@ -23,7 +20,6 @@ import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.TextUtils
-import android.text.format.Formatter
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -32,6 +28,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
@@ -57,6 +54,8 @@ internal class MonitorScreen(
     /** The app's name as the launcher shows it (your own name for it, if you gave it one). */
     private val nameOf: (packageName: String, uid: Int) -> String?,
     private val openAppInfo: (packageName: String, uid: Int) -> Unit,
+    /** The settings of the live notification. */
+    private val openLive: () -> Unit,
 ) {
     private enum class Tab(val title: Int) {
         RECENT(R.string.mon_tab_recent), NOW(R.string.mon_tab_now), MEMORY(R.string.mon_tab_ram), SERVICES(R.string.mon_tab_services)
@@ -76,6 +75,8 @@ internal class MonitorScreen(
     private val worker = Executors.newSingleThreadExecutor()
     private val proc = ProcFs()
     private val colors = ColorSlots()
+    private val formats = Formats(activity)
+    private val live = LiveSettings(activity)
     private val locale: Locale get() = activity.resources.configuration.locales[0] ?: Locale.getDefault()
 
     private var screen: Dialog? = null
@@ -104,6 +105,7 @@ internal class MonitorScreen(
     private lateinit var legend: LegendView
     private lateinit var temperature: LineView
     private lateinit var tabs: LinearLayout
+    private lateinit var bell: ImageView
     private lateinit var helperPill: TextView
     private lateinit var needHelper: LinearLayout
     private lateinit var needText: TextView
@@ -167,7 +169,10 @@ internal class MonitorScreen(
     /** The launcher went to the background or came back: no measuring for nobody. */
     fun setVisible(on: Boolean) {
         visible = on
-        if (on) guide?.update()
+        if (on) {
+            guide?.update()
+            showBell()
+        }
         if (on) refresh() else main.removeCallbacks(tick)
     }
 
@@ -211,11 +216,19 @@ internal class MonitorScreen(
             setOnClickListener { showHelper() }
             visibility = View.GONE
         }
+        bell = ImageView(ctx).apply {
+            setImageResource(R.drawable.ms_notifications)
+            contentDescription = activity.getString(R.string.live_title)
+            scaleType = ImageView.ScaleType.CENTER
+            setOnClickListener { openLive() }
+        }
+        showBell()
         top.addView(LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(40)
             addView(label(24f, MonitorColors.INK).apply { text = activity.getString(R.string.mon_title) }, LinearLayout.LayoutParams(0, WRAP, 1f))
-            addView(helperPill, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(12) })
+            addView(bell, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(8) })
+            addView(helperPill, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(8) })
         }, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(8) })
         cpu = MeterView(ctx, font, activity.getString(R.string.mon_cpu))
         ram = MeterView(ctx, font, activity.getString(R.string.mon_ram))
@@ -329,6 +342,14 @@ internal class MonitorScreen(
         }
     }
 
+    /** Lit while the live notification is on. */
+    fun showBell() {
+        if (!::bell.isInitialized) return
+        bell.background = pill(if (live.on) MonitorColors.PILL_ON else MonitorColors.PILL)
+        bell.setColorFilter(if (live.on) MonitorColors.BACKGROUND else MonitorColors.INK)
+        bell.isSelected = live.on
+    }
+
     private fun showParts(connected: Boolean) {
         graphPart.visibility = if (connected) View.VISIBLE else View.GONE
         tabs.visibility = graphPart.visibility
@@ -358,9 +379,9 @@ internal class MonitorScreen(
         }
 
         battery.text = listOfNotNull(
-            heat.celsius?.let { activity.getString(R.string.mon_battery, measure(it, MeasureUnit.CELSIUS, 1, MeasureFormat.FormatWidth.NARROW)) },
+            heat.celsius?.let { activity.getString(R.string.mon_battery, formats.celsius(it)) },
             heat.watts?.let {
-                val w = measure(it, MeasureUnit.WATT, 1)
+                val w = formats.measure(it, MeasureUnit.WATT, 1)
                 activity.getString(if (heat.charging) R.string.mon_power_charging else R.string.mon_power_using, w)
             },
             when {
@@ -810,34 +831,10 @@ internal class MonitorScreen(
 
     private fun share(part: Long, whole: Long): Float = if (whole > 0) part.toFloat() / whole else 0f
 
-    private fun size(kilobytes: Long): String = Formatter.formatShortFileSize(activity, kilobytes * 1024)
-
-    private fun percent(v: Float, decimals: Int): String = NumberFormat.getPercentInstance(locale).apply {
-        minimumFractionDigits = decimals
-        maximumFractionDigits = decimals
-    }.format(v / 100.0)
-
-    private fun measure(v: Number, unit: MeasureUnit, decimals: Int, width: MeasureFormat.FormatWidth = MeasureFormat.FormatWidth.SHORT): String {
-        val number = NumberFormat.getInstance(locale).apply {
-            minimumFractionDigits = decimals
-            maximumFractionDigits = decimals
-        }
-        return MeasureFormat.getInstance(locale, width, number).format(Measure(v, unit))
-    }
-
-    private fun duration(ms: Long): String {
-        val seconds = ms / 1000
-        val parts = when {
-            seconds < 60 -> listOf(Measure(seconds, MeasureUnit.SECOND))
-            seconds < 600 && seconds % 60 != 0L -> listOf(Measure(seconds / 60, MeasureUnit.MINUTE), Measure(seconds % 60, MeasureUnit.SECOND))
-            seconds < 3600 -> listOf(Measure(seconds / 60, MeasureUnit.MINUTE))
-            seconds < 86_400 -> listOf(Measure(seconds / 3600, MeasureUnit.HOUR), Measure(seconds % 3600 / 60, MeasureUnit.MINUTE))
-            else -> listOf(Measure(seconds / 86_400, MeasureUnit.DAY), Measure(seconds % 86_400 / 3600, MeasureUnit.HOUR))
-        }
-        return MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.SHORT).formatMeasures(*parts.toTypedArray())
-    }
-
-    private fun ago(ms: Long): String = activity.getString(R.string.mon_ago, duration(ms))
+    private fun size(kilobytes: Long) = formats.size(kilobytes)
+    private fun percent(v: Float, decimals: Int) = formats.percent(v, decimals)
+    private fun duration(ms: Long) = formats.duration(ms)
+    private fun ago(ms: Long) = formats.ago(ms)
 
     private companion object {
         const val REFRESH_MS = 2_000L

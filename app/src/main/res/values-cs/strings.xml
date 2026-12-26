@@ -335,4 +335,20 @@
     <string name="mon_stop_fix">V informacích o aplikaci ji můžete vynuceně zastavit, omezit jí baterii, vypnout ji nebo odinstalovat.</string>
     <string name="plugin_unreachable_fix">Zkuste vypnout a znovu zapnout její službu usnadnění přístupu.</string>
     <string name="gesture_choose">Vybrat jinou</string>
+    <string name="live_title">Živé oznámení</string>
+    <string name="live_item">Živé oznámení: %1$s</string>
+    <string name="live_graph">Graf CPU: %1$s</string>
+    <string name="live_apps">Nejvytíženější aplikace: %1$s</string>
+    <string name="live_memory">RAM a swap: %1$s</string>
+    <string name="live_battery">Teplota a příkon baterie: %1$s</string>
+    <string name="live_status">Číslo ve stavovém řádku: %1$s</string>
+    <string name="live_status_cpu">zatížení CPU</string>
+    <string name="live_status_ram">využitá RAM</string>
+    <string name="live_status_icon">žádné, jen ikona</string>
+    <string name="live_refresh">Obnovení: každých %1$s</string>
+    <string name="live_explain">Kdo používá CPU a paměť, živě a nad každou aplikací</string>
+    <string name="live_need_helper">CPU a aplikace vyžadují pomocníka. Klepnutím ho spustíte.</string>
+    <string name="live_blocked">Android zatím Fingertip Launcheru nedovoluje zobrazovat oznámení. Povolte je v nastavení oznámení a vraťte se sem.</string>
+    <string name="live_switched_off">Živé oznámení je vypnuté. Zvonek v „Co právě běží“ ho vrátí.</string>
+    <string name="live_off">Vypnout</string>
 </resources>

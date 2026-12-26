@@ -1,0 +1,6 @@
+New: "What's running" as a live notification, so you can watch the app you suspect while it's still on the screen. Off by default, the bell in "What's running" switches it on.
+
+- CPU graph, busiest apps, RAM and swap, battery temperature and power: you choose
+- CPU load as a number in the status bar (or RAM, or temperature)
+- Tap it to open "What's running"
+- Rests while the screen is off
