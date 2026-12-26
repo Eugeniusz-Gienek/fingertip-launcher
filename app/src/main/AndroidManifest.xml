@@ -12,6 +12,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
+    <!-- Only for "What used it" on the battery screen. Android grants it on a page of its own settings. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
     <!--
         Only for "Rescue current wallpapers": Android 14+ shows an app the real wallpaper only with
         "All files access" AND photo access. Both are off until you allow them; photo access is

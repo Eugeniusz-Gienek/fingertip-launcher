@@ -30,6 +30,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.UserHandle
 import android.provider.AlarmClock
 import android.provider.MediaStore
@@ -67,6 +68,9 @@ import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import io.github.eugeniusz_gienek.fingertip.battery.BatteryLog
+import io.github.eugeniusz_gienek.fingertip.battery.BatteryScreen
+import io.github.eugeniusz_gienek.fingertip.battery.BatterySettings
 import io.github.eugeniusz_gienek.fingertip.monitor.Formats
 import io.github.eugeniusz_gienek.fingertip.monitor.HeatLog
 import io.github.eugeniusz_gienek.fingertip.monitor.HelperStarter
@@ -177,6 +181,7 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val lockPlugin by lazy { LockPlugin(this) }
     private var monitor: MonitorScreen? = null
+    private var battery: BatteryScreen? = null
     private val live by lazy { LiveSettings(this) }
     private var liveBack: (() -> Unit)? = null
     private var livePending = false
@@ -223,6 +228,7 @@ class MainActivity : Activity() {
         repo.start()
 
         if (store.monitorUsed) HeatLog.start(this)
+        if (BatterySettings(this).record) BatteryLog.start(this)
         HelperStarter.followShizuku(applicationContext) { store.helperViaShizuku }
 
         val alarmEvents = IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED).apply {
@@ -240,7 +246,8 @@ class MainActivity : Activity() {
         // Home pressed while we're already in front: back to a clean home screen.
         dialog?.dismiss()
         val toMonitor = intent.action == ACTION_MONITOR
-        if (!toMonitor && monitor?.awaited != true) monitor?.dismiss()
+        if (battery?.awaited != true) battery?.dismiss()
+        if (!toMonitor && monitor?.awaited != true && battery?.awaited != true) monitor?.dismiss()
         editor?.apply {
             setOnDismissListener(null)
             dismiss()
@@ -253,6 +260,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         monitor?.arrived()
+        battery?.arrived()
         // Back from the "All files access" screen.
         if (rescuePending) {
             rescuePending = false
@@ -273,6 +281,7 @@ class MainActivity : Activity() {
         // "07:00" vs "Thu 07:00" depends on how far away the alarm is, so refresh on every return.
         updateNextAlarm()
         monitor?.setVisible(true)
+        battery?.setVisible(true)
         // After a restart of the phone or an update it needs a new start; if it's running, this does no harm.
         if (live.on) {
             if (LiveNotification.allowed(this)) LiveService.start(this) else live.on = false
@@ -282,12 +291,14 @@ class MainActivity : Activity() {
     override fun onStop() {
         super.onStop()
         monitor?.setVisible(false)
+        battery?.setVisible(false)
         // Coming back from an app should always land on the home screen, not a half-typed search.
         if (drawerOpen) closeDrawer(animate = false)
     }
 
     override fun onDestroy() {
         dialog?.dismiss()
+        battery?.dismiss()
         monitor?.close()
         try {
             unregisterReceiver(alarmChanged)
@@ -875,6 +886,7 @@ class MainActivity : Activity() {
             LauncherAction.CALENDAR -> startSafely(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR))
             LauncherAction.POWER_MENU -> pluginAction(action, fromDoubleTap)
             LauncherAction.MONITOR -> showMonitor()
+            LauncherAction.BATTERY -> showBattery()
         }
     }
 
@@ -891,7 +903,27 @@ class MainActivity : Activity() {
             },
             openAppInfo = ::openAppInfo,
             openLive = { showLive(null) },
+            openBattery = ::showBattery,
         ).also { monitor = it }
+        screen.show()
+    }
+
+    /** The battery: its health, what the last charge did and where it all goes. */
+    internal fun showBattery() {
+        val screen = battery ?: BatteryScreen(
+            activity = this,
+            font = fontRegular,
+            dialogTheme = DIALOG_THEME,
+            nameOf = { packageName ->
+                repo.apps.firstOrNull { it.component.packageName == packageName && it.user == Process.myUserHandle() }?.let(::displayLabel)
+            },
+            openAppInfo = { openAppInfo(it, Process.myUid()) },
+            openMonitor = {
+                // It may be right underneath already.
+                battery?.dismiss()
+                showMonitor()
+            },
+        ).also { battery = it }
         screen.show()
     }
 
@@ -1326,6 +1358,7 @@ class MainActivity : Activity() {
         items += MenuItem(getString(R.string.wallpaper), glyph = R.drawable.ms_wallpaper) { showWallpaperMenu() }
         items += MenuItem(getString(R.string.launcher_actions), glyph = R.drawable.ms_bolt) { showLauncherActions() }
         items += MenuItem(getString(R.string.mon_title), glyph = R.drawable.ms_monitoring) { showMonitor() }
+        items += MenuItem(getString(R.string.bat_title), glyph = R.drawable.ms_battery_full) { showBattery() }
         items += MenuItem(getString(R.string.launcher_settings), glyph = R.drawable.ms_tune) { showLauncherSettings() }
         items += MenuItem(getString(R.string.android_settings), glyph = R.drawable.ms_settings) { startSafely(Intent(Settings.ACTION_SETTINGS)) }
         showMenu(getString(R.string.app_name), items)

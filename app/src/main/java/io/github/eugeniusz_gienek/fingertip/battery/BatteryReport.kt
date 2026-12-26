@@ -15,6 +15,8 @@ internal class BatteryReport(
     val charging: Boolean,
     /** Since the last charge; while charging, the time before it. */
     val drain: Drain?,
+    /** What 100% is in µAh: measured, or as when new. */
+    val full: Int,
     /** % per hour during the last week, 0 if there's too little to tell. */
     val onRate: Double,
     val offRate: Double,
@@ -22,9 +24,6 @@ internal class BatteryReport(
     /** When the record begins, 0 if it's empty. */
     val since: Long,
 ) {
-    /** What 100% is in µAh. */
-    val full: Int get() = if (capacity > 0) capacity else design
-
     fun percent(used: Double): Double = if (full > 0) used * 100 / full else 0.0
 
     val measured: List<Charge> get() = charges.filter { it.capacity > 0 }
@@ -68,7 +67,8 @@ internal class BatteryReport(
 
             return BatteryReport(
                 tells = tells,
-                design = if (design > 0 || capacity > 0) design else full,
+                design = design,
+                full = full,
                 capacity = capacity,
                 charges = charges,
                 charging = samples.lastOrNull()?.plugged == true,

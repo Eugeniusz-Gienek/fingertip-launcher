@@ -21,6 +21,7 @@ enum class LauncherAction(val id: String, val labelRes: Int, val glyphRes: Int) 
     CALENDAR("calendar", R.string.action_calendar, R.drawable.ic_action_calendar),
     POWER_MENU("powermenu", R.string.action_power_menu, R.drawable.ic_action_power),
     MONITOR("monitor", R.string.mon_title, R.drawable.ms_monitoring),
+    BATTERY("battery", R.string.bat_title, R.drawable.ms_battery_full),
     ;
 
     val key: String get() = KEY_PREFIX + id

@@ -63,12 +63,12 @@ internal class BatteryScreen(
     private var visible = false
     private var touching = false
     private var report: BatteryReport? = null
-    private var android: HelperClient.BatteryFacts? = null
+    private var androidHealth: Int? = null
     private var ticks = 0
 
     private lateinit var level: TextView
     private lateinit var now: TextView
-    private lateinit var left: TextView
+    private lateinit var remaining: TextView
     private lateinit var body: LinearLayout
 
     /** Sent you to Android's settings and expects you back. */
@@ -142,7 +142,7 @@ internal class BatteryScreen(
         })
         level = kit.label(44f, MonitorColors.INK)
         now = kit.label(14.5f, MonitorColors.INK)
-        left = kit.label(12.5f, MonitorColors.DIM)
+        remaining = kit.label(12.5f, MonitorColors.DIM)
         page.addView(LinearLayout(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, kit.dp(10), 0, 0)
@@ -150,7 +150,7 @@ internal class BatteryScreen(
             addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(now)
-                addView(left, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = kit.dp(3) })
+                addView(remaining, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = kit.dp(3) })
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         })
         body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -189,23 +189,23 @@ internal class BatteryScreen(
         val hours = { rate: Double -> if (rate > 0) (percent / rate * 3_600_000).toLong() else 0 }
         val on = hours(r?.onRate ?: 0.0)
         val off = hours(r?.offRate ?: 0.0)
-        left.text = when {
+        remaining.text = when {
             heat.charging || on == 0L -> ""
             off == 0L -> text(R.string.bat_left_on, formats.duration(on))
             else -> text(R.string.bat_left, formats.duration(on), formats.duration(off))
         }
-        left.visibility = if (left.text.isEmpty()) View.GONE else View.VISIBLE
+        remaining.visibility = if (remaining.text.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun load() {
         val design = Battery.design(activity)
         BatteryLog.read(activity) { samples, charges ->
             val r = BatteryReport.make(samples, charges, design, ZoneId.systemDefault()) { from, to -> Battery.usage(activity, from, to) }
-            val facts = HelperClient.battery()
+            val health = HelperClient.batteryHealth()
             main.post {
                 if (!isShowing || touching) return@post
                 report = r
-                android = facts
+                androidHealth = health
                 fill()
                 showNow()
             }
@@ -239,6 +239,11 @@ internal class BatteryScreen(
 
     private fun add(v: View, above: Int = 0) = body.addView(v, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = kit.dp(above) })
 
+    /** Next to each other, as wide as their words. */
+    private fun chips(vararg chips: View) = LinearLayout(activity).apply {
+        for (c in chips) addView(c, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = kit.dp(8) })
+    }
+
     private fun askToRecord() {
         section(R.string.bat_record_title)
         note(text(R.string.bat_record_text))
@@ -256,6 +261,7 @@ internal class BatteryScreen(
         } else if (r.capacity <= 0) {
             note(text(R.string.bat_health_wait, formats.percent(BatteryMath.MEASURE_POINTS.toFloat(), 0)))
         }
+        if (r.capacity > 0 && r.design <= 0) note(mah(r.capacity.toDouble()))
         if (r.capacity > 0 && r.design > 0) {
             add(LinearLayout(activity).apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -272,8 +278,13 @@ internal class BatteryScreen(
             }
         }
         androidSays()?.let { note(it) }
-        if (r.design > 0) {
-            add(kit.label(13f, MonitorColors.DIM, text(R.string.bat_design, mah(r.design.toDouble()))).apply {
+        if (r.capacity <= 0 && !HelperClient.connected) {
+            note(text(R.string.bat_health_helper))
+            add(chips(kit.chip(text(R.string.mon_title), openMonitor)), 8)
+        }
+        if (r.tells) {
+            val words = if (r.design > 0) text(R.string.bat_design, mah(r.design.toDouble())) else text(R.string.bat_design_unknown)
+            add(kit.label(13f, MonitorColors.DIM, words).apply {
                 setPadding(0, kit.dp(10), 0, kit.dp(4))
                 setOnClickListener { askDesign(r.design / 1000) }
             })
@@ -284,7 +295,7 @@ internal class BatteryScreen(
     private fun androidSays(): String? {
         val cycles = activity.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_CYCLE_COUNT, 0) ?: 0
         val parts = listOfNotNull(
-            android?.health?.takeIf { it in 1..110 }?.let { text(R.string.bat_android_health, formats.percent(it.toFloat(), 0)) },
+            androidHealth?.let { text(R.string.bat_android_health, formats.percent(it.toFloat(), 0)) },
             cycles.takeIf { it > 0 }?.let { text(R.string.bat_android_cycles, number(it)) },
         )
         return if (parts.isEmpty()) null else text(R.string.bat_android, parts.joinToString(", "))
@@ -295,7 +306,7 @@ internal class BatteryScreen(
         val builder = AlertDialog.Builder(activity, dialogTheme).setTitle(R.string.bat_design_title).setMessage(R.string.bat_design_text)
         val field = EditText(builder.context).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
-            setText(mah.toString())
+            if (mah > 0) setText(mah.toString())
             selectAll()
         }
         popup = builder
@@ -305,7 +316,7 @@ internal class BatteryScreen(
             })
             .setNegativeButton(R.string.back, null)
             .setNeutralButton(R.string.bat_design_auto) { _, _ -> setDesign(0) }
-            .setPositiveButton(R.string.bat_save) { _, _ -> setDesign(field.text.toString().toIntOrNull()?.takeIf { it in 500..50_000 } ?: settings.design) }
+            .setPositiveButton(R.string.save) { _, _ -> setDesign(field.text.toString().toIntOrNull()?.takeIf { it in 500..50_000 } ?: settings.design) }
             .show()
     }
 
@@ -349,11 +360,13 @@ internal class BatteryScreen(
         } else {
             note(summary)
         }
-        val wear = BatteryMath.wear(c.fromLevel, c.toLevel)
-        val full = BatteryMath.wear(c.fromLevel, 100)
+        // What it would have cost to stop earlier, or to go on.
+        val other = if (c.toLevel < 95) 100 else 80
         note(
-            if (c.toLevel < 98) text(R.string.bat_wear_less, cycles(wear), cycles(full), formats.percent(100f, 0))
-            else text(R.string.bat_wear, cycles(wear), formats.percent(80f, 0), cycles(BatteryMath.wear(c.fromLevel, 80))),
+            listOfNotNull(
+                text(R.string.bat_wear, cycles(BatteryMath.wear(c.fromLevel, c.toLevel))),
+                if (c.fromLevel < other - 5) text(R.string.bat_wear_to, formats.percent(other.toFloat(), 0), cycles(BatteryMath.wear(c.fromLevel, other))) else null,
+            ).joinToString(" "),
         )
     }
 
@@ -422,9 +435,9 @@ internal class BatteryScreen(
             leave(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", activity.packageName, null)), Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }, 10)
         note(text(R.string.bat_usage_restricted))
-        add(kit.chip(text(R.string.app_info)) {
+        add(chips(kit.chip(text(R.string.app_info)) {
             leave(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
-        }, 8)
+        }), 8)
     }
 
     private fun leave(vararg ways: Intent) {
@@ -470,10 +483,12 @@ internal class BatteryScreen(
     private fun recorder(r: BatteryReport) {
         section(R.string.bat_record, if (r.since > 0) text(R.string.bat_record_since, date(r.since)) else "")
         note(text(if (settings.record) R.string.bat_record_on else R.string.bat_record_off))
-        add(LinearLayout(activity).apply {
-            addView(kit.chip(text(if (settings.record) R.string.bat_record_stop else R.string.bat_record_start)) { record(!settings.record) })
-            addView(kit.chip(text(R.string.bat_record_delete)) { confirmDelete() }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = kit.dp(8) })
-        }, 12)
+        add(
+            chips(
+                kit.chip(text(if (settings.record) R.string.bat_record_stop else R.string.bat_record_start)) { record(!settings.record) },
+                kit.chip(text(R.string.bat_record_delete)) { confirmDelete() },
+            ), 12,
+        )
     }
 
     private fun record(on: Boolean) {
