@@ -349,5 +349,6 @@
     <string name="live_explain">어떤 앱 위에서든 CPU와 메모리를 쓰는 앱을 실시간으로 표시</string>
     <string name="live_need_helper">CPU와 앱 정보에는 도우미가 필요합니다. 탭하여 시작하세요.</string>
     <string name="live_blocked">Android가 아직 Fingertip Launcher의 알림을 허용하지 않습니다. 알림 설정에서 허용한 다음 돌아오세요.</string>
-    <string name="live_swiped">실시간 알림을 껐습니다. ‘실행 중인 앱’의 종 모양으로 다시 켤 수 있습니다.</string>
+    <string name="live_switched_off">실시간 알림을 껐습니다. ‘실행 중인 앱’의 종 모양으로 다시 켤 수 있습니다.</string>
+    <string name="live_off">끄기</string>
 </resources>

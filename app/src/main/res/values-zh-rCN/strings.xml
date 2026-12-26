@@ -349,5 +349,6 @@
     <string name="live_explain">在任何应用之上实时显示谁在使用 CPU 和内存</string>
     <string name="live_need_helper">CPU 和应用信息需要助手。点按即可启动。</string>
     <string name="live_blocked">Android 尚未允许 Fingertip Launcher 显示通知。请在通知设置中允许，然后回到这里。</string>
-    <string name="live_swiped">实时通知已关闭。可通过“正在运行”中的铃铛重新开启。</string>
+    <string name="live_switched_off">实时通知已关闭。可通过“正在运行”中的铃铛重新开启。</string>
+    <string name="live_off">关闭</string>
 </resources>

@@ -160,7 +160,7 @@ internal class LiveNotification(private val context: Context) {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val off = PendingIntent.getService(
-            context, 0, Intent(context, LiveService::class.java).setAction(LiveService.ACTION_SWIPED),
+            context, 0, Intent(context, LiveService::class.java).setAction(LiveService.ACTION_OFF),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return Notification.Builder(context, CHANNEL)
@@ -169,6 +169,8 @@ internal class LiveNotification(private val context: Context) {
             .setCustomContentView(small)
             .setCustomBigContentView(big)
             .setContentIntent(open)
+            // Android 13 doesn't let you swipe it away, and later ones not always.
+            .addAction(Notification.Action.Builder(null, context.getString(R.string.live_off), off).build())
             .setDeleteIntent(off)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

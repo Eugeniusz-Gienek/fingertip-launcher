@@ -105,8 +105,8 @@ visible without pulling anything down (or RAM, or battery temperature, or just a
 
 Off by default. The bell at the top of "What's running" switches it on, and there you choose what's in
 it and how often it refreshes (every 5 seconds unless you change it). Tap the notification to get to
-"What's running", swipe it away to switch it off (Android 14+). With the screen off it does nothing at
-all, and it's not shown on the lock screen.
+"What's running", or its "Switch off" button if you've seen enough. With the screen off it does nothing
+at all, and it's not shown on the lock screen.
 
 ### Good to know
 

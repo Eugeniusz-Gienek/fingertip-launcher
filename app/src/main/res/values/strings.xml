@@ -350,5 +350,6 @@
     <string name="live_explain">Who uses the CPU and the memory, live and on top of any app</string>
     <string name="live_need_helper">CPU and apps need the helper. Tap to start it.</string>
     <string name="live_blocked">Android doesn\'t let Fingertip Launcher show notifications yet. Allow them in its notification settings, then come back.</string>
-    <string name="live_swiped">Live notification switched off. The bell in “What\'s running” brings it back.</string>
+    <string name="live_switched_off">Live notification switched off. The bell in “What\'s running” brings it back.</string>
+    <string name="live_off">Switch off</string>
 </resources>

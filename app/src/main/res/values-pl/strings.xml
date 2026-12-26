@@ -349,5 +349,6 @@
     <string name="live_explain">Kto używa CPU i pamięci, na żywo i nad każdą aplikacją</string>
     <string name="live_need_helper">CPU i aplikacje wymagają pomocnika. Dotknij, aby go uruchomić.</string>
     <string name="live_blocked">Android nie pozwala jeszcze Fingertip Launcher pokazywać powiadomień. Zezwól na nie w ustawieniach powiadomień i wróć tutaj.</string>
-    <string name="live_swiped">Powiadomienie na żywo wyłączone. Dzwonek w „Co teraz działa” włączy je z powrotem.</string>
+    <string name="live_switched_off">Powiadomienie na żywo wyłączone. Dzwonek w „Co teraz działa” włączy je z powrotem.</string>
+    <string name="live_off">Wyłącz</string>
 </resources>

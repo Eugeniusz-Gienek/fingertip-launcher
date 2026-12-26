@@ -349,5 +349,6 @@
     <string name="live_explain">कौन CPU और मेमोरी इस्तेमाल कर रहा है, लाइव और किसी भी ऐप के ऊपर</string>
     <string name="live_need_helper">CPU और ऐप की जानकारी के लिए सहायक चाहिए। शुरू करने के लिए टैप करें।</string>
     <string name="live_blocked">Android अभी Fingertip Launcher को सूचनाएँ दिखाने नहीं देता। सूचना सेटिंग में अनुमति दें, फिर वापस आएँ।</string>
-    <string name="live_swiped">लाइव सूचना बंद कर दी गई। “क्या चल रहा है” में घंटी इसे वापस लाती है।</string>
+    <string name="live_switched_off">लाइव सूचना बंद कर दी गई। “क्या चल रहा है” में घंटी इसे वापस लाती है।</string>
+    <string name="live_off">बंद करें</string>
 </resources>

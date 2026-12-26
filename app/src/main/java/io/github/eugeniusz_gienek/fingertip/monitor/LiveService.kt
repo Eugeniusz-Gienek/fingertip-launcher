@@ -66,9 +66,9 @@ class LiveService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_SWIPED) {
+        if (intent?.action == ACTION_OFF) {
             settings.on = false
-            Toast.makeText(this, R.string.live_swiped, Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.live_switched_off, Toast.LENGTH_LONG).show()
         }
         if (!showing) {
             try {
@@ -114,7 +114,7 @@ class LiveService : Service() {
     companion object {
         private const val TAG = "FingertipLive"
         private const val ID = 1
-        const val ACTION_SWIPED = "swiped"
+        const val ACTION_OFF = "off"
 
         /** Starts it, or makes a running one take over changed settings at once. */
         fun start(context: Context) {

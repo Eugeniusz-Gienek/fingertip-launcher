@@ -349,5 +349,6 @@
     <string name="live_explain">Хто використовує CPU і пам’ять, наживо та поверх будь-якого застосунку</string>
     <string name="live_need_helper">Для CPU й застосунків потрібен помічник. Торкніться, щоб запустити.</string>
     <string name="live_blocked">Android ще не дозволяє Fingertip Launcher показувати сповіщення. Дозвольте їх у налаштуваннях сповіщень і поверніться сюди.</string>
-    <string name="live_swiped">Живе сповіщення вимкнено. Дзвіночок у «Що зараз працює» поверне його.</string>
+    <string name="live_switched_off">Живе сповіщення вимкнено. Дзвіночок у «Що зараз працює» поверне його.</string>
+    <string name="live_off">Вимкнути</string>
 </resources>

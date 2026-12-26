@@ -349,5 +349,6 @@
     <string name="live_explain">Quién usa la CPU y la memoria, en vivo y por encima de cualquier app</string>
     <string name="live_need_helper">La CPU y las apps necesitan el ayudante. Toca para iniciarlo.</string>
     <string name="live_blocked">Android aún no permite que Fingertip Launcher muestre notificaciones. Permítelas en sus ajustes de notificaciones y vuelve aquí.</string>
-    <string name="live_swiped">Notificación en vivo desactivada. La campana en «Qué está funcionando» la recupera.</string>
+    <string name="live_switched_off">Notificación en vivo desactivada. La campana en «Qué está funcionando» la recupera.</string>
+    <string name="live_off">Desactivar</string>
 </resources>

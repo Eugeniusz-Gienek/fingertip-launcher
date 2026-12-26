@@ -123,6 +123,17 @@ class LiveTest {
     }
 
     @Test
+    fun hasAButtonToSwitchItOff() {
+        val n = LiveNotification(app).build(snapshot, null, heat)
+        val button = n.actions.single()
+        assertEquals(app.getString(R.string.live_off), button.title.toString())
+        for (off in listOf(button.actionIntent, n.deleteIntent)) {
+            assertTrue(shadowOf(off).isService)
+            assertEquals(LiveService.ACTION_OFF, shadowOf(off).savedIntent.action)
+        }
+    }
+
+    @Test
     fun chargingHasAPlus() {
         val n = LiveNotification(app).build(snapshot, null, HeatLog.Now(celsius = 30f, watts = 18.0, charging = true, throttling = 0))
         assertTrue(big(n)[0], big(n)[0].contains("+18"))
@@ -196,8 +207,8 @@ class LiveTest {
         app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
         waitFor("the next update") { posted() == 1 }
 
-        // Swiped away means off.
-        controller.withIntent(Intent(app, LiveService::class.java).setAction(LiveService.ACTION_SWIPED)).startCommand(0, 2)
+        // Its button, or swiping it away.
+        controller.withIntent(Intent(app, LiveService::class.java).setAction(LiveService.ACTION_OFF)).startCommand(0, 2)
         idle()
         assertFalse(LiveSettings(app).on)
         assertTrue(service.isStoppedBySelf)

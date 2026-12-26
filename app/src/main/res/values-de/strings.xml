@@ -349,5 +349,6 @@
     <string name="live_explain">Wer CPU und Speicher nutzt, live und über jeder App</string>
     <string name="live_need_helper">CPU und Apps brauchen den Helfer. Tippe, um ihn zu starten.</string>
     <string name="live_blocked">Android lässt Fingertip Launcher noch keine Benachrichtigungen zeigen. Erlaube sie in den Benachrichtigungseinstellungen und komm dann zurück.</string>
-    <string name="live_swiped">Live-Benachrichtigung ausgeschaltet. Die Glocke in „Was gerade läuft“ bringt sie zurück.</string>
+    <string name="live_switched_off">Live-Benachrichtigung ausgeschaltet. Die Glocke in „Was gerade läuft“ bringt sie zurück.</string>
+    <string name="live_off">Ausschalten</string>
 </resources>

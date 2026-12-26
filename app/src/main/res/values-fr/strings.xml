@@ -349,5 +349,6 @@
     <string name="live_explain">Qui utilise le CPU et la mémoire, en direct et par-dessus toute appli</string>
     <string name="live_need_helper">Le CPU et les applis nécessitent l’assistant. Touchez pour le démarrer.</string>
     <string name="live_blocked">Android n’autorise pas encore Fingertip Launcher à afficher des notifications. Autorisez-les dans ses paramètres de notification, puis revenez.</string>
-    <string name="live_swiped">Notification en direct désactivée. La cloche dans « Ce qui tourne » la fait revenir.</string>
+    <string name="live_switched_off">Notification en direct désactivée. La cloche dans « Ce qui tourne » la fait revenir.</string>
+    <string name="live_off">Désactiver</string>
 </resources>

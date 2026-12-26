@@ -447,21 +447,25 @@ if want("live"):
     time.sleep(2)
     home()
 
-    if int(sh("getprop ro.build.version.sdk")) >= 34:
-        for speed in (200, 350, 120):
-            shade()
-            y = next((y for t, _, y in screen() if t.startswith("CPU ")), 0)
-            sh(f"input swipe 250 {y} 1075 {y} {speed}")
-            if wait_for("it to go", lambda: not live_on(), 6):
-                break
-            picture(f"21-after-swipe-{speed}")
-            print("  " + sh(f"dumpsys notification | grep -A12 'pkg={PKG} ' | grep -E 'flags|dismiss' | head -4; dumpsys window | grep -E 'isKeyguardShowing|mDreamingLockscreen|KeyguardShowing' | head -4; dumpsys trust | grep -i -E 'locked|trusted' | head -3").replace("\n", " ; ")[:900])
-        ok("swiped away it's off", not live_on())
+    shade()
+    unfold()
+    tap("Switch off")
+    ok("its button switches it off", bool(wait_for("it to go", lambda: not live_on(), 10)))
+    sh("cmd statusbar collapse")
+    open_monitor()
+    tap("Live notification")
+    ok("and the switch knows", tap("Live notification: off"))
+    ok("on again with one tap", bool(shows("Live notification: on")) and live_on())
+    # The emulators with Android 14 and 15 take back every swipe.
+    if int(sh("getprop ro.build.version.sdk")) >= 36:
+        shade()
+        y = next((y for t, _, y in screen() if t.startswith("CPU ")), 0)
+        sh(f"input swipe 250 {y} 1075 {y} 200")
+        ok("so does swiping it away", bool(wait_for("it to go", lambda: not live_on(), 10)))
         sh("cmd statusbar collapse")
         open_monitor()
         tap("Live notification")
-        ok("and the switch knows", tap("Live notification: off"))
-        ok("on again with one tap", bool(shows("Live notification: on")) and live_on())
+        tap("Live notification: off")
     end_launcher()
     home()
     ok("it's back after the launcher's process ended", bool(wait_for("it", live_on, 15)))

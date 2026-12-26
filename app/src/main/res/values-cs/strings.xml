@@ -349,5 +349,6 @@
     <string name="live_explain">Kdo používá CPU a paměť, živě a nad každou aplikací</string>
     <string name="live_need_helper">CPU a aplikace vyžadují pomocníka. Klepnutím ho spustíte.</string>
     <string name="live_blocked">Android zatím Fingertip Launcheru nedovoluje zobrazovat oznámení. Povolte je v nastavení oznámení a vraťte se sem.</string>
-    <string name="live_swiped">Živé oznámení je vypnuté. Zvonek v „Co právě běží“ ho vrátí.</string>
+    <string name="live_switched_off">Živé oznámení je vypnuté. Zvonek v „Co právě běží“ ho vrátí.</string>
+    <string name="live_off">Vypnout</string>
 </resources>
