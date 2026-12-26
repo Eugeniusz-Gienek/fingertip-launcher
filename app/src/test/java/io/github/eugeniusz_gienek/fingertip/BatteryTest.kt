@@ -113,6 +113,16 @@ class BatteryMathTest {
     }
 
     @Test
+    fun halfOfAKnownChargeIsNotAnotherOne() {
+        val b = weeks()
+        val all = BatteryMath.charges(b.samples)
+        val middle = b.samples.indexOfFirst { it.time > (all[5].from + all[5].to) / 2 }
+        val part = BatteryMath.charges(b.samples.drop(middle))
+        assertEquals(16, part.size)
+        assertEquals(all.drop(6).map { it.from }, BatteryMath.news(all.take(6), part).map { it.from })
+    }
+
+    @Test
     fun aCapacityThatCannotBeTrueIsNotBelieved() {
         fun design(mah: Int) = BatteryReport.make(weeks().samples, emptyList(), mah, ZoneId.of("UTC")) { _, _ -> emptyList() }.design
         assertEquals(0, design(1000))

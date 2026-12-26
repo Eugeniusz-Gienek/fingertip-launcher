@@ -286,7 +286,7 @@ internal object BatteryLog {
             val db = open(app)
             val now = System.currentTimeMillis()
             val recent = db.samples(now - 3 * 86_400_000L)
-            db.keep(BatteryMath.charges(BatteryMath.normalize(recent, Battery.design(app) * 1000)))
+            db.keep(BatteryMath.news(db.charges(), BatteryMath.charges(BatteryMath.normalize(recent, Battery.design(app) * 1000))))
             db.forgetSamplesBefore(now - KEEP_MS)
         }
     }

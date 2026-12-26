@@ -45,7 +45,7 @@ internal class BatteryReport(
             val tells = raw.isNotEmpty() && raw.mapTo(HashSet()) { it.charge }.size > 1
             val samples = BatteryMath.normalize(raw, if (designMah > 0) designMah * 1000 else SOME_BATTERY)
             // The same charge may be in both; the fresh one also knows its graph.
-            val fresh = BatteryMath.charges(samples)
+            val fresh = BatteryMath.news(kept, BatteryMath.charges(samples))
             val charges = (kept.associateBy { it.from } + fresh.associateBy { it.from }).values.sortedBy { it.from }
                 .let { all -> if (tells) all else all.map { it.withoutCapacity() } }
             val capacity = BatteryMath.capacityNow(charges)

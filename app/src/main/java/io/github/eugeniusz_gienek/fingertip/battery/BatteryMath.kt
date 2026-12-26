@@ -149,6 +149,12 @@ internal object BatteryMath {
     }.filter { it.points >= 2 }
 
     /**
+     * The [fresh] charges that are news. Samples are only looked at from some day on, and if that falls into
+     * the middle of a charge, the rest of it looks like another one.
+     */
+    fun news(kept: List<Charge>, fresh: List<Charge>): List<Charge> = fresh.filter { f -> kept.none { it.from < f.from && f.from < it.to } }
+
+    /**
      * How much a full battery holds, judging by one charge. The level only comes in whole percent, but
      * the moments when it goes up are exact: so it's measured from one such moment to another.
      */
