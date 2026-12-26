@@ -4,7 +4,7 @@
 What's tested is the APK as people get it, from the outside: the adb command from the README, taps,
 and what the screen then says. Usage:
 
-    device-test.py fingertip-launcher.apk [--shizuku shizuku.apk] [--out folder] [--log-pictures]
+    device-test.py fingertip-launcher.apk [--shizuku shizuku.apk] [--only live,cost] [--out folder] [--log-pictures]
 
 It uninstalls the launcher at the end, so better not on the phone you live with.
 """
@@ -34,10 +34,15 @@ args = argparse.ArgumentParser()
 args.add_argument("apk")
 args.add_argument("--shizuku")
 args.add_argument("--out", default="device-test")
+args.add_argument("--only", default="", help="just these parts: screen, cost, live, shizuku (separated by commas)")
 args.add_argument("--log-pictures", action="store_true", help="print the screenshots into the log (base64)")
 args = args.parse_args()
 os.makedirs(args.out, exist_ok=True)
 failed = []
+
+
+def want(part):
+    return not args.only or part in args.only.split(",")
 
 
 def adb(*a, timeout=60):
@@ -237,344 +242,350 @@ pid = helper_pid()
 ok("the helper runs", bool(pid), pid)
 ok("the open screen notices", bool(shows("CPU, last 5 minutes")))
 
-print("== a web page goes wild (the emulator is charging, by the way: " + sh("dumpsys battery | grep 'AC powered'").strip() + ")")
-browse("busy")
-time.sleep(20)
-picture("0-busy-page")
-time.sleep(20)
-print(sh("top -b -n 1 -m 6 | tail -7"))
-open_monitor()
-time.sleep(5)
-rows = [t for t, _, _ in screen()]
-print("  " + " | ".join(rows))
-picture("3-cpu")
-swipe_up()
-rows = [t for t, _, _ in screen()]
-print("  " + " | ".join(rows))
-picture("4-cpu-list")
-percent = next((float(rows[i + 1 + j].rstrip("%")) for i, t in enumerate(rows) if BURNER_NAME in t and i + 2 < len(rows)
-                for j in range(2) if re.match(r"^[\d.]+%$", rows[i + 1 + j])), 0)
-ok("the busy web page is blamed on its browser", percent >= 4, f"{percent}% of the phone over the time watched")
+if want("screen"):
+    print("== a web page goes wild (the emulator is charging, by the way: " + sh("dumpsys battery | grep 'AC powered'").strip() + ")")
+    browse("busy")
+    time.sleep(20)
+    picture("0-busy-page")
+    time.sleep(20)
+    print(sh("top -b -n 1 -m 6 | tail -7"))
+    open_monitor()
+    time.sleep(5)
+    rows = [t for t, _, _ in screen()]
+    print("  " + " | ".join(rows))
+    picture("3-cpu")
+    swipe_up()
+    rows = [t for t, _, _ in screen()]
+    print("  " + " | ".join(rows))
+    picture("4-cpu-list")
+    percent = next((float(rows[i + 1 + j].rstrip("%")) for i, t in enumerate(rows) if BURNER_NAME in t and i + 2 < len(rows)
+                    for j in range(2) if re.match(r"^[\d.]+%$", rows[i + 1 + j])), 0)
+    ok("the busy web page is blamed on its browser", percent >= 4, f"{percent}% of the phone over the time watched")
 
-print("== RAM and services")
-tap("RAM + swap")
-time.sleep(3)
-picture("5-ram")
-print("  " + " | ".join(t for t, _, _ in screen()))
-sh(f"am force-stop {BURNER}")
-browse("hum")
-time.sleep(12)
-print("  Android says: " + sh("dumpsys activity services | grep -B30 'isForeground=true' | grep -E 'ServiceRecord|isForeground'").replace("\n", " "))
-open_monitor()
-swipe_up()
-tap("Services")
-time.sleep(4)
-picture("6-services")
-rows = [t for t, _, _ in screen()]
-print("  " + " | ".join(rows))
-ok("services are listed", any("services" in t.lower() and t != "Services" for t in rows))
-# Android 13 doesn't tell what kind of service it is.
-kind = "media playback" if int(sh("getprop ro.build.version.sdk")) >= 34 else "PlaybackListenerService"
-ok("the music is an active service", "Active services" in rows and any(kind in t for t in rows))
+    print("== RAM and services")
+    tap("RAM + swap")
+    time.sleep(3)
+    picture("5-ram")
+    print("  " + " | ".join(t for t, _, _ in screen()))
+    sh(f"am force-stop {BURNER}")
+    browse("hum")
+    time.sleep(12)
+    print("  Android says: " + sh("dumpsys activity services | grep -B30 'isForeground=true' | grep -E 'ServiceRecord|isForeground'").replace("\n", " "))
+    open_monitor()
+    swipe_up()
+    tap("Services")
+    time.sleep(4)
+    picture("6-services")
+    rows = [t for t, _, _ in screen()]
+    print("  " + " | ".join(rows))
+    ok("services are listed", any("services" in t.lower() and t != "Services" for t in rows))
+    # Android 13 doesn't tell what kind of service it is.
+    kind = "media playback" if int(sh("getprop ro.build.version.sdk")) >= 34 else "PlaybackListenerService"
+    ok("the music is an active service", "Active services" in rows and any(kind in t for t in rows))
 
-print("== one app, and Stop app")
-browse("busy")
-time.sleep(12)
-open_monitor()
-swipe_up()
-tap("CPU, 5 min")
-ok("its page opens", open_row(BURNER_NAME, "Processes (CPU"))
-picture("7-app")
-count = f"ps -A -o NAME | grep -c {BURNER}"
-before = sh(count)
-tap("Stop app")
-picture("8-stop")
-tap("Stop")
-said = shows("not running any more", 12)
-after = sh(count)
-ok("it's really gone", int(before) > 1 and after == "0", f"{before} processes before, {after} after")
-ok("the screen says so", bool(said))
-picture("9-stopped")
-print("  a stop from anyone else: " + sh(f"content call --uri content://{PKG}.monitor --method attach").replace("\n", " ")[:200])
+    print("== one app, and Stop app")
+    browse("busy")
+    time.sleep(12)
+    open_monitor()
+    swipe_up()
+    tap("CPU, 5 min")
+    ok("its page opens", open_row(BURNER_NAME, "Processes (CPU"))
+    picture("7-app")
+    count = f"ps -A -o NAME | grep -c {BURNER}"
+    before = sh(count)
+    tap("Stop app")
+    picture("8-stop")
+    tap("Stop")
+    said = shows("not running any more", 12)
+    after = sh(count)
+    ok("it's really gone", int(before) > 1 and after == "0", f"{before} processes before, {after} after")
+    ok("the screen says so", bool(said))
+    picture("9-stopped")
+    print("  a stop from anyone else: " + sh(f"content call --uri content://{PKG}.monitor --method attach").replace("\n", " ")[:200])
 
-print("== touching the graph")
-open_monitor()
-time.sleep(2)
-hold = subprocess.Popen(["adb", "shell", "input swipe 700 1150 720 1150 6000"])
-time.sleep(4)
-picture("10-touch")
-hold.wait()
-
-print("== the launcher's process ends")
-pid = helper_pid()
-seen = log().count("the launcher has me")
-was = sh(f"pidof {PKG}")
-end_launcher()
-home()
-ok("it has a new process", sh(f"pidof {PKG}") not in ("", was), was + " → " + sh(f"pidof {PKG}"))
-ok("the same helper finds it again", bool(wait_for("it", lambda: log().count("the launcher has me") > seen, 15)) and helper_pid() == pid)
-open_monitor()
-ok("with its memory of the last minutes", bool(shows("CPU, last 5 minutes")) and not shows("Just started", 3))
-print(log())
-
-print("== the launcher is updated (same APK again, new place)")
-print(adb("install", "-r", args.apk, timeout=180))
-home()
-new = wait_for("a new helper", lambda: helper_pid() if helper_pid() not in ("", pid) else None, 40)
-ok("the helper restarted itself from the new APK", bool(new), str(new))
-
-print("== what it costs")
-time.sleep(8)
-
-
-def ticks():
-    f = sh(f"cat /proc/{helper_pid()}/stat").rsplit(")", 1)[-1].split()
-    return int(f[11]) + int(f[12])
-
-
-a = ticks()
-time.sleep(30)
-print(f"  nobody looking: {(ticks() - a) / 30:.2f}% of one core, {sh('ls /proc | grep -c ^[0-9]')} processes")
-open_monitor()
-a = ticks()
-time.sleep(30)
-print(f"  screen open: {(ticks() - a) / 30:.2f}% of one core")
-print("  memory: " + sh(f"dumpsys meminfo {helper_pid()} | sed -n '/App Summary/,/TOTAL SWAP/p'").strip())
-
-print("== the live notification")
-
-
-def live_on():
-    return bool(sh(f"dumpsys notification | grep 'NotificationRecord(' | grep 'pkg={PKG} '"))
-
-
-def cpu_of(*names):
-    """CPU ticks so far of each of these processes."""
-    out = {}
-    for n in names:
-        pid = sh(f"pidof {n}").split()
-        f = sh(f"cat /proc/{pid[0]}/stat").rsplit(")", 1)[-1].split() if pid else []
-        out[n] = int(f[11]) + int(f[12]) if f else 0
-    return out
-
-
-def cost(seconds=60):
-    """What the whole thing takes, in % of one core: the launcher, its helper, and Android showing it."""
-    who = (PKG, "fingertip_helper", "com.android.systemui", "system_server")
-    a = cpu_of(*who)
-    time.sleep(seconds)
-    b = cpu_of(*who)
-    return {n: (b[n] - a[n]) / seconds for n in who}
-
-
-def shade():
-    """Pulls the notifications down and unfolds ours. Returns the texts."""
-    sh("cmd statusbar expand-notifications")
+    print("== touching the graph")
+    open_monitor()
     time.sleep(2)
-    return screen()
+    hold = subprocess.Popen(["adb", "shell", "input swipe 700 1150 720 1150 6000"])
+    time.sleep(4)
+    picture("10-touch")
+    hold.wait()
+
+    print("== the launcher's process ends")
+    pid = helper_pid()
+    seen = log().count("the launcher has me")
+    was = sh(f"pidof {PKG}")
+    end_launcher()
+    home()
+    ok("it has a new process", sh(f"pidof {PKG}") not in ("", was), was + " → " + sh(f"pidof {PKG}"))
+    ok("the same helper finds it again", bool(wait_for("it", lambda: log().count("the launcher has me") > seen, 15)) and helper_pid() == pid)
+    open_monitor()
+    ok("with its memory of the last minutes", bool(shows("CPU, last 5 minutes")) and not shows("Just started", 3))
+    print(log())
+
+    print("== the launcher is updated (same APK again, new place)")
+    print(adb("install", "-r", args.apk, timeout=180))
+    home()
+    new = wait_for("a new helper", lambda: helper_pid() if helper_pid() not in ("", pid) else None, 40)
+    ok("the helper restarted itself from the new APK", bool(new), str(new))
+
+if want("cost"):
+    print("== what it costs")
+    time.sleep(8)
 
 
-def unfold():
-    items = screen()
-    ours = next((y for t, _, y in items if t.startswith("CPU ")), None)
-    arrows = [(abs(y - ours), x, y) for t, x, y in items if t == "Expand"] if ours else []
-    if arrows:
-        sh("input tap %d %d" % min(arrows)[1:])
+    def ticks():
+        f = sh(f"cat /proc/{helper_pid()}/stat").rsplit(")", 1)[-1].split()
+        return int(f[11]) + int(f[12])
+
+
+    a = ticks()
+    time.sleep(30)
+    print(f"  nobody looking: {(ticks() - a) / 30:.2f}% of one core, {sh('ls /proc | grep -c ^[0-9]')} processes")
+    open_monitor()
+    a = ticks()
+    time.sleep(30)
+    print(f"  screen open: {(ticks() - a) / 30:.2f}% of one core")
+    print("  memory: " + sh(f"dumpsys meminfo {helper_pid()} | sed -n '/App Summary/,/TOTAL SWAP/p'").strip())
+
+if want("live"):
+    print("== the live notification")
+
+
+    def live_on():
+        return bool(sh(f"dumpsys notification | grep 'NotificationRecord(' | grep 'pkg={PKG} '"))
+
+
+    def cpu_of(*names):
+        """CPU ticks so far of each of these processes."""
+        out = {}
+        for n in names:
+            pid = sh(f"pidof {n}").split()
+            f = sh(f"cat /proc/{pid[0]}/stat").rsplit(")", 1)[-1].split() if pid else []
+            out[n] = int(f[11]) + int(f[12]) if f else 0
+        return out
+
+
+    def cost(seconds=60):
+        """What the whole thing takes, in % of one core: the launcher, its helper, and Android showing it."""
+        who = (PKG, "fingertip_helper", "com.android.systemui", "system_server")
+        a = cpu_of(*who)
+        time.sleep(seconds)
+        b = cpu_of(*who)
+        return {n: (b[n] - a[n]) / seconds for n in who}
+
+
+    def shade():
+        """Pulls the notifications down and unfolds ours. Returns the texts."""
+        sh("cmd statusbar expand-notifications")
         time.sleep(2)
+        return screen()
 
 
-ok("it's off unless you want it", not live_on())
-browse("still")
-time.sleep(25)
-before = cost()
-open_monitor()
-tap("Live notification")
-tap("Live notification: off")
-time.sleep(1)
-print("  Android asks: " + " | ".join(t for t, _, _ in screen()))
-tap("Allow")
-ok("it's on after allowing notifications", bool(shows("Live notification: on")) and live_on())
-picture("16-live-settings")
-browse("still")
-time.sleep(25)
-after = cost()
-for n in before:
-    print(f"  {n}: {before[n]:.2f}% → {after[n]:.2f}% of one core")
-extra = sum(after.values()) - sum(before.values())
-ok("it's cheap", extra < 4, f"{extra:.2f}% of one core more, all together")
+    def unfold():
+        items = screen()
+        ours = next((y for t, _, y in items if t.startswith("CPU ")), None)
+        arrows = [(abs(y - ours), x, y) for t, x, y in items if t == "Expand"] if ours else []
+        if arrows:
+            sh("input tap %d %d" % min(arrows)[1:])
+            time.sleep(2)
 
-browse("busy")
-time.sleep(25)
-picture("17-status-bar", top=150)
-texts = [t for t, _, _ in shade()]
-print("  " + " | ".join(texts))
-picture("17-live-small")
-# Android unfolds it by itself if it's the first one: then the app has a row of its own.
-ok("it blames the app that's on the screen", any(re.match(r"CPU \d+% · " + BURNER_NAME + r" \d+%", t) for t in texts)
-   or next((t for t in texts[texts.index("CPU, last 5 minutes"):][1:] if not re.match(r"[\d.]+%", t)), "") == BURNER_NAME)
-unfold()
-texts = [t for t, _, _ in screen()]
-print("  " + " | ".join(texts))
-picture("18-live-big")
-ok("unfolded it has everything", all(any(t.startswith(w) for t in texts) for w in ("CPU ", "RAM", "Swap", BURNER_NAME, "0%")))
-sh("cmd uimode night yes")
-time.sleep(8)
-unfold()
-picture("19-live-dark")
-sh("cmd uimode night no")
-time.sleep(6)
-sh("cmd statusbar collapse")
-top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
-ok("and all the while the app stayed in front", BURNER in top, top.strip())
-shade()
-tap("CPU ", exact=False)
-ok("tapping it opens What's running", bool(shows("CPU, last 5 minutes")))
 
-sh("input keyevent SLEEP")
-time.sleep(3)
-a = cpu_of(PKG)[PKG]
-time.sleep(20)
-ok("with the screen off it rests", cpu_of(PKG)[PKG] - a <= 3, f"{cpu_of(PKG)[PKG] - a} ticks in 20 s")
-sh("input keyevent WAKEUP; wm dismiss-keyguard")
-time.sleep(2)
-home()
-
-if int(sh("getprop ro.build.version.sdk")) >= 34:
-    for speed in (200, 350, 120):
-        shade()
-        y = next((y for t, _, y in screen() if t.startswith("CPU ")), 0)
-        sh(f"input swipe 250 {y} 1075 {y} {speed}")
-        if wait_for("it to go", lambda: not live_on(), 6):
-            break
-    ok("swiped away it's off", not live_on())
-    sh("cmd statusbar collapse")
+    ok("it's off unless you want it", not live_on())
+    browse("still")
+    time.sleep(25)
+    before = cost()
     open_monitor()
     tap("Live notification")
-    ok("and the switch knows", tap("Live notification: off"))
-    ok("on again with one tap", bool(shows("Live notification: on")) and live_on())
-end_launcher()
-home()
-ok("it's back after the launcher's process ended", bool(wait_for("it", live_on, 15)))
-print(adb("install", "-r", args.apk, timeout=180))
-home()
-ok("and after an update", bool(wait_for("it", live_on, 15)))
-wait_for("a new helper", helper_pid, 40)
-print(sh("logcat -d -s FingertipLive")[-1500:])
-
-print("== stopping the helper from the screen")
-open_monitor()
-if tap("Helper"):
-    tap("Stop the helper")
-ok("it ended", bool(wait_for("the helper to end", lambda: not helper_pid(), 10)))
-ok("the screen explains again", bool(shows("need the helper")))
-
-if args.shizuku:
-    print("== Shizuku, from not even installed to running, with nothing but the guide")
-    open_monitor()
-    tap("Start it with Shizuku")
+    tap("Live notification: off")
     time.sleep(1)
-    picture("11-guide-install")
-    ok("it says where to get Shizuku", bool(shows("Install Shizuku")) and any(t == "GitHub" for t, _, _ in screen()))
-    tap("GitHub")
-    time.sleep(6)
-    top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
-    ok("the button opens Shizuku's releases in the browser", BURNER in top, top.strip())
-    print(adb("install", "-r", args.shizuku, timeout=180))
-    lib = sh(f"dirname $(pm path {SHIZUKU} | cut -d: -f2)") + "/lib/" + sh("ls $(dirname $(pm path " + SHIZUKU + " | cut -d: -f2))/lib") + "/libshizuku.so"
+    print("  Android asks: " + " | ".join(t for t, _, _ in screen()))
+    tap("Allow")
+    ok("it's on after allowing notifications", bool(shows("Live notification: on")) and live_on())
+    picture("16-live-settings")
+    browse("still")
+    time.sleep(25)
+    after = cost()
+    for n in before:
+        print(f"  {n}: {before[n]:.2f}% → {after[n]:.2f}% of one core")
+    extra = sum(after.values()) - sum(before.values())
+    ok("it's cheap", extra < 4, f"{extra:.2f}% of one core more, all together")
 
-    def start_shizuku():
-        sh(f"am start -n {SHIZUKU}/moe.shizuku.manager.MainActivity")
-        time.sleep(4)
-        print(sh(lib, timeout=60)[-300:])
-        time.sleep(3)
-
-    home()
-    ok("back home the guide is still there, one step further", bool(shows("✓  Install Shizuku")))
-    # This emulator is like a phone fresh out of the box: developer options hidden.
-    sh("settings put global development_settings_enabled 0")
-    ok("developer options are hidden: it says how to get them", bool(shows("Developer options are still hidden")))
-    picture("12-guide-developer")
-    tap("About phone")
-    time.sleep(3)
-    top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
-    ok("and the button opens that page", "settings" in top.lower(), top.strip())
-    sh("settings put global development_settings_enabled 1")
-    home()
-    ok("back home it goes on with Shizuku", bool(shows("Start via Wireless debugging")))
-    picture("12-guide-start")
-    tap("Open Shizuku")
-    time.sleep(4)
-    top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
-    ok("its button opens Shizuku", SHIZUKU in top, top.strip())
-    start_shizuku()
-    home()
-    ok("Shizuku runs: on to the last step", bool(shows("✓  Start Shizuku")))
-    picture("12-guide-allow")
-    tap("Allow and start")
-    time.sleep(3)
-    picture("12-shizuku-asks")
-    print("  " + " | ".join(t for t, _, _ in screen()))
-    tap("Allow all the time", seconds=10)
-    ok("Shizuku started the helper", bool(wait_for("the helper", helper_pid, 25)), helper_pid())
-    ok("and the screen has it", bool(shows("CPU, last 5 minutes")))
-    picture("13-through-shizuku")
-
-    print("== in Polish and in German")
-    for language in ("pl", "de"):
-        sh(f"cmd locale set-app-locales {PKG} --user 0 --locales {language}")
-        time.sleep(2)
-        home()
-        sh("input swipe 540 1750 540 1750 900")
-        time.sleep(1)
-        tap({"pl": "Co teraz działa", "de": "Was gerade läuft"}[language])
-        time.sleep(5)
-        picture(f"14-{language}")
-        swipe_up()
-        picture(f"15-{language}")
-    sh(f"cmd locale set-app-locales {PKG} --user 0 --locales en")
-    time.sleep(5)  # Android writes that down with a delay
-
-    print("== after a restart of the phone")
-    # Or Shizuku tries to start itself over Wi-Fi, and Android's question about that covers the screen.
-    sh(f"am force-stop {SHIZUKU}; pm disable-user --user 0 {SHIZUKU}; pkill shizuku_server; settings put global adb_wifi_enabled 0")
-    time.sleep(8)  # Android writes that down with a delay
-    adb("reboot")
-    time.sleep(10)
-    adb("wait-for-device", timeout=300)
-    wait_for("Android", lambda: sh("getprop sys.boot_completed") == "1", 240)
-    time.sleep(15)
-    sh("input keyevent 82")
-    for _ in range(5):
-        if not any("wireless debugging" in t for t, _, _ in screen()):
-            break
-        print("  Android asks about wireless debugging: no, thanks")
-        sh("settings put global adb_wifi_enabled 0")
-        tap("Cancel")
-        time.sleep(4)
-    home()
-    ok("the helper is gone, as expected", not helper_pid())
-    ok("the live notification is back", bool(wait_for("it", live_on, 20)))
+    browse("busy")
+    time.sleep(25)
+    picture("17-status-bar", top=150)
     texts = [t for t, _, _ in shade()]
-    ok("and says what it needs", any("need the helper" in t for t in texts), " | ".join(texts)[:300])
-    picture("20-live-no-helper")
+    print("  " + " | ".join(texts))
+    picture("17-live-small")
+    # Android unfolds it by itself if it's the first one: then the app has a row of its own.
+    ok("it blames the app that's on the screen", any(re.match(r"CPU \d+% · " + BURNER_NAME + r" \d+%", t) for t in texts)
+       or next((t for t in texts[texts.index("CPU, last 5 minutes"):][1:] if not re.match(r"[\d.]+%", t)), "") == BURNER_NAME)
+    unfold()
+    texts = [t for t, _, _ in screen()]
+    print("  " + " | ".join(texts))
+    picture("18-live-big")
+    ok("unfolded it has everything", all(any(t.startswith(w) for t in texts) for w in ("CPU ", "RAM", "Swap", BURNER_NAME, "0%")))
+    sh("cmd uimode night yes")
+    time.sleep(8)
+    unfold()
+    picture("19-live-dark")
+    sh("cmd uimode night no")
+    time.sleep(6)
     sh("cmd statusbar collapse")
-    open_monitor()
-    ok("the screen explains again", bool(shows("need the helper")))
-    sh(f"pm enable {SHIZUKU}")
-    start_shizuku()
-    home()
-    ok("with Shizuku back, the helper comes back by itself", bool(wait_for("the helper", helper_pid, 40)), helper_pid())
+    top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
+    ok("and all the while the app stayed in front", BURNER in top, top.strip())
+    shade()
+    tap("CPU ", exact=False)
+    ok("tapping it opens What's running", bool(shows("CPU, last 5 minutes")))
 
-print("== adb itself restarts (what switching USB debugging off and on does)")
-print("  " + adb("root"))
-time.sleep(5)
-adb("wait-for-device", timeout=60)
-print("  the helper: " + (helper_pid() or "gone"))
-if not helper_pid():
-    adb("unroot")
+    sh("input keyevent SLEEP")
+    time.sleep(3)
+    a = cpu_of(PKG)[PKG]
+    time.sleep(20)
+    ok("with the screen off it rests", cpu_of(PKG)[PKG] - a <= 3, f"{cpu_of(PKG)[PKG] - a} ticks in 20 s")
+    sh("input keyevent WAKEUP; wm dismiss-keyguard")
+    time.sleep(2)
+    home()
+
+    if int(sh("getprop ro.build.version.sdk")) >= 34:
+        for speed in (200, 350, 120):
+            shade()
+            y = next((y for t, _, y in screen() if t.startswith("CPU ")), 0)
+            sh(f"input swipe 250 {y} 1075 {y} {speed}")
+            if wait_for("it to go", lambda: not live_on(), 6):
+                break
+            picture(f"21-after-swipe-{speed}")
+            print("  " + sh(f"dumpsys notification | grep -A12 'pkg={PKG} ' | grep -E 'flags|dismiss' | head -4; dumpsys window | grep -E 'isKeyguardShowing|mDreamingLockscreen|KeyguardShowing' | head -4; dumpsys trust | grep -i -E 'locked|trusted' | head -3").replace("\n", " ; ")[:900])
+        ok("swiped away it's off", not live_on())
+        sh("cmd statusbar collapse")
+        open_monitor()
+        tap("Live notification")
+        ok("and the switch knows", tap("Live notification: off"))
+        ok("on again with one tap", bool(shows("Live notification: on")) and live_on())
+    end_launcher()
+    home()
+    ok("it's back after the launcher's process ended", bool(wait_for("it", live_on, 15)))
+    print(adb("install", "-r", args.apk, timeout=180))
+    home()
+    ok("and after an update", bool(wait_for("it", live_on, 15)))
+    wait_for("a new helper", helper_pid, 40)
+    print(sh("logcat -d -s FingertipLive")[-1500:])
+
+if want("shizuku"):
+    print("== stopping the helper from the screen")
+    open_monitor()
+    if tap("Helper"):
+        tap("Stop the helper")
+    ok("it ended", bool(wait_for("the helper to end", lambda: not helper_pid(), 10)))
+    ok("the screen explains again", bool(shows("need the helper")))
+
+    if args.shizuku:
+        print("== Shizuku, from not even installed to running, with nothing but the guide")
+        open_monitor()
+        tap("Start it with Shizuku")
+        time.sleep(1)
+        picture("11-guide-install")
+        ok("it says where to get Shizuku", bool(shows("Install Shizuku")) and any(t == "GitHub" for t, _, _ in screen()))
+        tap("GitHub")
+        time.sleep(6)
+        top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
+        ok("the button opens Shizuku's releases in the browser", BURNER in top, top.strip())
+        print(adb("install", "-r", args.shizuku, timeout=180))
+        lib = sh(f"dirname $(pm path {SHIZUKU} | cut -d: -f2)") + "/lib/" + sh("ls $(dirname $(pm path " + SHIZUKU + " | cut -d: -f2))/lib") + "/libshizuku.so"
+
+        def start_shizuku():
+            sh(f"am start -n {SHIZUKU}/moe.shizuku.manager.MainActivity")
+            time.sleep(4)
+            print(sh(lib, timeout=60)[-300:])
+            time.sleep(3)
+
+        home()
+        ok("back home the guide is still there, one step further", bool(shows("✓  Install Shizuku")))
+        # This emulator is like a phone fresh out of the box: developer options hidden.
+        sh("settings put global development_settings_enabled 0")
+        ok("developer options are hidden: it says how to get them", bool(shows("Developer options are still hidden")))
+        picture("12-guide-developer")
+        tap("About phone")
+        time.sleep(3)
+        top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
+        ok("and the button opens that page", "settings" in top.lower(), top.strip())
+        sh("settings put global development_settings_enabled 1")
+        home()
+        ok("back home it goes on with Shizuku", bool(shows("Start via Wireless debugging")))
+        picture("12-guide-start")
+        tap("Open Shizuku")
+        time.sleep(4)
+        top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
+        ok("its button opens Shizuku", SHIZUKU in top, top.strip())
+        start_shizuku()
+        home()
+        ok("Shizuku runs: on to the last step", bool(shows("✓  Start Shizuku")))
+        picture("12-guide-allow")
+        tap("Allow and start")
+        time.sleep(3)
+        picture("12-shizuku-asks")
+        print("  " + " | ".join(t for t, _, _ in screen()))
+        tap("Allow all the time", seconds=10)
+        ok("Shizuku started the helper", bool(wait_for("the helper", helper_pid, 25)), helper_pid())
+        ok("and the screen has it", bool(shows("CPU, last 5 minutes")))
+        picture("13-through-shizuku")
+
+        print("== in Polish and in German")
+        for language in ("pl", "de"):
+            sh(f"cmd locale set-app-locales {PKG} --user 0 --locales {language}")
+            time.sleep(2)
+            home()
+            sh("input swipe 540 1750 540 1750 900")
+            time.sleep(1)
+            tap({"pl": "Co teraz działa", "de": "Was gerade läuft"}[language])
+            time.sleep(5)
+            picture(f"14-{language}")
+            swipe_up()
+            picture(f"15-{language}")
+        sh(f"cmd locale set-app-locales {PKG} --user 0 --locales en")
+        time.sleep(5)  # Android writes that down with a delay
+
+        print("== after a restart of the phone")
+        # Or Shizuku tries to start itself over Wi-Fi, and Android's question about that covers the screen.
+        sh(f"am force-stop {SHIZUKU}; pm disable-user --user 0 {SHIZUKU}; pkill shizuku_server; settings put global adb_wifi_enabled 0")
+        time.sleep(8)  # Android writes that down with a delay
+        adb("reboot")
+        time.sleep(10)
+        adb("wait-for-device", timeout=300)
+        wait_for("Android", lambda: sh("getprop sys.boot_completed") == "1", 240)
+        time.sleep(15)
+        sh("input keyevent 82")
+        for _ in range(5):
+            if not any("wireless debugging" in t for t, _, _ in screen()):
+                break
+            print("  Android asks about wireless debugging: no, thanks")
+            sh("settings put global adb_wifi_enabled 0")
+            tap("Cancel")
+            time.sleep(4)
+        home()
+        ok("the helper is gone, as expected", not helper_pid())
+        ok("the live notification is back", bool(wait_for("it", live_on, 20)))
+        texts = [t for t, _, _ in shade()]
+        ok("and says what it needs", any("need the helper" in t for t in texts), " | ".join(texts)[:300])
+        picture("20-live-no-helper")
+        sh("cmd statusbar collapse")
+        open_monitor()
+        ok("the screen explains again", bool(shows("need the helper")))
+        sh(f"pm enable {SHIZUKU}")
+        start_shizuku()
+        home()
+        ok("with Shizuku back, the helper comes back by itself", bool(wait_for("the helper", helper_pid, 40)), helper_pid())
+
+    print("== adb itself restarts (what switching USB debugging off and on does)")
+    print("  " + adb("root"))
     time.sleep(5)
     adb("wait-for-device", timeout=60)
-    print(sh(COMMAND, timeout=90))
+    print("  the helper: " + (helper_pid() or "gone"))
+    if not helper_pid():
+        adb("unroot")
+        time.sleep(5)
+        adb("wait-for-device", timeout=60)
+        print(sh(COMMAND, timeout=90))
 
 print("== the launcher is uninstalled")
 adb("uninstall", PKG)
