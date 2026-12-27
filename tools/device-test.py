@@ -495,6 +495,7 @@ if want("live"):
     sh("cmd statusbar collapse")
     top = sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity' | head -1")
     ok("and all the while the app stayed in front", BURNER in top, top.strip())
+    time.sleep(2)  # while it's still closing, it won't open again
     shade()
     tap("CPU ", exact=False)
     ok("tapping it opens What's running", bool(shows("CPU, last 5 minutes")))
