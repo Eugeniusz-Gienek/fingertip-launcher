@@ -679,7 +679,7 @@ if want("battery"):
     ok("it's saved", bool(wait_for("the file", lambda: sh("ls /sdcard/Download/fingertip-battery*.csv 2>/dev/null | head -1").endswith(".csv"), 15)))
     table = sh("cat /sdcard/Download/fingertip-battery*.csv", timeout=120).splitlines()
     print("  " + " / ".join(table[:2] + table[-1:]) + f" ({len(table)} lines)")
-    ok("with everything in it", len(table) > 5000 and all(line.count(",") == 12 for line in table))
+    ok("with everything in it", len(table) > 5000 and all(line.count(",") == 13 for line in table))
     sh("rm -f /sdcard/Download/fingertip-battery*.csv")
     # More words, more lines of buttons.
     sh(f"cmd locale set-app-locales {PKG} --user 0 --locales pl")
@@ -733,7 +733,7 @@ if want("battery"):
     print("  " + " | ".join((title, text, long.replace("\n", " / "), group)))
     ok("now and how long it lasts", title.startswith("Now: −") and title.endswith("left)"))
     ok("the average", text.startswith("Average: −") and "mAh)" in text and "%/h" in text)
-    ok("unfolded: screen on and off too", "Screen on: −" in long and "Screen off: −" in long)
+    ok("unfolded: screen on and off too", "Screen on: −" in long and re.search(r"Screen off: (−|too early)", long) is not None)
     sh("cmd statusbar expand-notifications")
     time.sleep(2)
     picture("42-note")
@@ -812,7 +812,7 @@ if want("battery"):
             unfold()
             texts = texts_of(screen())
             print("  unfolded: " + " | ".join(texts)[:700])
-            ok("unfolded there's everything, and the button", any("Screen off: −" in t for t in texts) and "Switch off" in texts)
+            ok("unfolded there's everything, and the button", any(re.search(r"Screen off: (−|too early)", t) for t in texts) and "Switch off" in texts)
             picture("49-together-unfolded")
             sh("settings put system font_scale 1.3")
             time.sleep(8)
@@ -835,6 +835,9 @@ if want("battery"):
     sh("dumpsys battery set ac 1; dumpsys battery set status 2")
     ok("on the cable it says +", bool(wait_for("+", lambda: notice(2)[0].startswith("Now: +"), 20)), notice(2)[0])
     ok("no average yet, and it says so", notice(2)[1] == "Average: too early to tell" and "counts in small steps" in notice(2)[2], notice(2)[2])
+    ok("it knows the cable", "Wired charger" in notice(2)[2], notice(2)[2])
+    sh("dumpsys battery set ac 0; dumpsys battery set wireless 1")
+    ok("from the cable to the pad", bool(wait_for("it", lambda: "Wireless charger" in notice(2)[2], 20)), notice(2)[2])
     browse("still")
     time.sleep(6)
     sh("cmd statusbar expand-notifications")
@@ -849,6 +852,56 @@ if want("battery"):
     sh(f"su 0 am startservice -n {PKG}/.monitor.LiveService -a battery_off")
     ok("its button switches it off", bool(wait_for("it to go", lambda: not posted(2), 10)))
     print(sh("logcat -d -s FingertipLive | tail -8")[-1500:])
+
+    print("== cable or wireless")
+    sh("dumpsys battery set wireless 1; dumpsys battery set status 2")
+    time.sleep(3)
+    use_record("--wireless")
+    open_battery()
+    time.sleep(2)
+    ok("on top it says what it's charging with", any(t.endswith("Wireless charger") for t in texts_of(screen())))
+    picture("52-wireless")
+    every = texts_of(screen())
+    for _ in range(9):
+        if any(t.startswith("Every phone charges slower") for t in texts_of(screen())):
+            break
+        swipe_up()
+        every += texts_of(screen())
+    texts = texts_of(screen())
+    print("  " + " | ".join(texts))
+    speeds = [int(t[:-3]) for t in texts if re.fullmatch(r"\d+%/h", t)]
+    seen = [t for t in every]
+    ok("health goes by the current, not by what the phone believes", any(re.match(r"Holds 4,[3-6]\d\d mAh of 5,000", t) for t in seen) and any("full: 4,900 mAh" in t for t in seen),
+       str([t for t in seen if "mAh" in t][:4]))
+    ok("both next to each other", "Cable" in texts and "Wireless" in texts and len(speeds) >= 2, str(speeds))
+    ok("the cable is faster in this one", len(speeds) >= 2 and speeds[0] > speeds[1] * 1.5, str(speeds))
+    picture("53-cable-or-wireless")
+    for _ in range(5):
+        if any(t == "Battery settings" for t, _, _ in screen()):
+            break
+        swipe_up()
+    ok("it says what the phone does with a full battery", any("the battery rests" in t for t in texts_of(screen())))
+    picture("54-full")
+    tap("Battery settings")
+    time.sleep(3)
+    ok("the button opens the battery settings", "settings" in front().lower(), front())
+    home()
+    for language, title in (("pl", "Bateria"), ("de", "Akku")):
+        sh(f"cmd locale set-app-locales {PKG} --user 0 --locales {language}")
+        time.sleep(2)
+        home()
+        sh("input swipe 540 1750 540 1750 900")
+        time.sleep(1)
+        tap(title)
+        time.sleep(3)
+        for _ in range(9):
+            if any(t in ("Kabel", ) for t in texts_of(screen())):
+                break
+            swipe_up()
+        picture(f"53-cable-or-wireless-{language}")
+    sh(f"cmd locale set-app-locales {PKG} --user 0 --locales en")
+    time.sleep(3)
+    home()
     sh("dumpsys battery reset")
     print(sh("logcat -d -s FingertipBattery FingertipHelper | grep -v beginning | tail -8")[-1500:])
 

@@ -18,6 +18,7 @@ import io.github.eugeniusz_gienek.fingertip.battery.BatteryNotification
 import io.github.eugeniusz_gienek.fingertip.battery.BatterySettings
 import io.github.eugeniusz_gienek.fingertip.battery.Part
 import io.github.eugeniusz_gienek.fingertip.battery.Session
+import io.github.eugeniusz_gienek.fingertip.battery.Source
 import io.github.eugeniusz_gienek.fingertip.monitor.AppState
 import io.github.eugeniusz_gienek.fingertip.monitor.AppUsage
 import io.github.eugeniusz_gienek.fingertip.monitor.HeatLog
@@ -226,6 +227,22 @@ class LiveTest {
         // The screen hasn't been on at all: that's said, not left out.
         assertEquals(listOf("Screen on: too early to tell", "Screen off: +760 mA · +18.1%/h"), lines.rest)
         assertEquals(app.getString(R.string.bat_early_why), lines.why)
+    }
+
+    @Test
+    fun saysWhereThePowerComesFrom() {
+        val b = BatteryNotification(app)
+        fun lines(charging: Boolean, source: Int) = b.lines(null, true, HeatLog.Now(35f, 5.0, charging, 0, amps = 1.162, level = 80, source = source))
+        assertEquals("Wireless charger", lines(true, Source.WIRELESS).rest.first())
+        assertEquals("Wired charger", lines(true, Source.CHARGER).rest.first())
+        // Full, or told to stop at 80%: neither in nor out for sure, so there's no sign.
+        val idle = lines(false, Source.WIRELESS)
+        assertEquals("Wireless charger, not charging", idle.rest.first())
+        assertEquals("Now: 1,162 mA", idle.now)
+        assertEquals("Now: −1,162 mA", lines(false, 0).now)
+        assertEquals("Screen on: too early to tell", lines(false, 0).rest.first())
+        // Something Android may come up with one day.
+        assertEquals("Screen on: too early to tell", lines(true, 64).rest.first())
     }
 
     @Test

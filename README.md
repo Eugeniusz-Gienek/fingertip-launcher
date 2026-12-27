@@ -130,10 +130,19 @@ minute while the screen is on. It never wakes the phone for that.
 - **Health**: what the battery holds now against what it held when new. It's measured from your own
   charges: how many mAh went in for how many percent. A charge of 25% or more in one go counts, longer
   ones count more, and the number is the average of the last ten. If the capacity when new is wrong
-  (it comes from what the phone's maker told Android), tap it and type in the right one
+  (it comes from what the phone's maker told Android), tap it and type in the right one.
+  Many phones have a "charge counter" that doesn't count: it's the percentage times what the phone believes a
+  full battery is, and that can be years old. So the current is measured instead, wherever the phone tells it,
+  and what the phone itself believes stands below for comparison
 - **What Android says**: charge cycles (Android 14+) and, with the helper running, Android's own health
   figure. Not every phone fills those in
-- **Last charge**: power over time, mAh, how warm it got, and the wear
+- **Cable or wireless**: which is faster and which makes the battery warmer. Shows up after your first wireless
+  charge. Every phone charges slower as it fills up, so only the percents you've charged both ways are compared
+- **Full and on the charger**: how long it sat there at 100% in the last week, and what your phone does then:
+  run off the charger and let the battery rest (some call that bypass charging) or keep working it. Being full
+  and warm ages a battery either way, so there's a button to the battery settings, where many phones have a
+  charging limit
+- **Last charge**: wired, wireless or a USB port, power over time, mAh, how warm it got, and the wear
 - **Since the last charge**: % per hour with the screen on and off, and how much of the time the phone
   really slept
 - **What used it**: what the battery lost while each app was on the screen. That needs usage access,
@@ -181,9 +190,9 @@ in the header counts from when the cable went in or came out.
 
 With the screen on, the average comes from the current, read every 5 seconds. The total comes from the battery's
 own charge counter, and what's left of it is what went away with the screen off. (Going by the counter alone
-doesn't work: it's often late, so a short look at the phone ends up under "screen off".) That counter moves in
-small steps, so shortly after unplugging there's little to go by. Then it says "too early to tell" instead of a
-number that isn't one yet.
+doesn't work: it's often late, so a short look at the phone ends up under "screen off", and its mAh can be too
+big, see Health.) That counter moves in small steps, so shortly after unplugging there's little to go by. Then
+it says "too early to tell" instead of a number that isn't one yet.
 
 Off by default. The bell at the top of the battery screen switches it on, or the menu of the live
 notification. There you also choose what's in the status bar (level, temperature or just an icon) and

@@ -50,11 +50,12 @@ internal class Session(
         fun of(raw: List<Sample>, measured: Int, designMah: Int): Session? {
             val last = raw.lastOrNull() ?: return null
             val tells = BatteryMath.tells(raw) || last.charge > 0
-            val samples = BatteryMath.normalize(raw, if (designMah > 0) designMah * 1000 else BatteryReport.SOME_BATTERY)
+            val real = BatteryMath.real(BatteryMath.normalize(raw, if (designMah > 0) designMah * 1000 else BatteryReport.SOME_BATTERY))
+            val samples = real.samples
             var start = samples.lastIndex
             while (start > 0 && samples[start - 1].plugged == last.plugged) start--
-            val (on, off) = BatteryMath.flow(samples.subList(start, samples.size))
-            val week = BatteryMath.drain(samples, emptyList()).let { Part(it.on.ms + it.off.ms, it.on.used + it.off.used) }
+            val (on, off) = BatteryMath.flow(samples.subList(start, samples.size), real.amps)
+            val week = BatteryMath.drain(samples, emptyList(), real.amps).let { Part(it.on.ms + it.off.ms, it.on.used + it.off.used) }
             val full = BatteryMath.full(samples, measured, designMah * 1000)
             return Session(
                 plugged = last.plugged,

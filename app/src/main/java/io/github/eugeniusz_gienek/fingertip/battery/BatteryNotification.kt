@@ -45,7 +45,7 @@ internal class BatteryNotification(private val context: Context) {
 
     /** [s]: null as long as there's no record to go by. [recording]: is one being kept? */
     fun lines(s: Session?, recording: Boolean, heat: HeatLog.Now): BatteryLines {
-        val current = heat.amps?.let { (if (heat.charging) "+" else MINUS) + milliamps(it * 1_000_000) }
+        val current = heat.amps?.let { sign(heat) + milliamps(it * 1_000_000) }
             ?: heat.level.takeIf { it >= 0 }?.let { formats.percent(it.toFloat(), 0) } ?: ""
         val left = if (heat.charging) 0 else s?.lasts(heat.level) ?: 0
         val full = if (heat.charging) context.getSystemService(BatteryManager::class.java)?.computeChargeTimeRemaining() ?: -1 else -1
@@ -63,9 +63,17 @@ internal class BatteryNotification(private val context: Context) {
         // A line that's missing makes you wonder, so one without a number says that it's too early.
         val on = if (s?.clear?.on == true) flow(s, s.on) else null
         val off = if (s?.clear?.off == true) flow(s, s.off) else null
-        val rest = if (recording) listOf(context.getString(R.string.bat_note_on, on ?: early), context.getString(R.string.bat_note_off, off ?: early)) else emptyList()
+        val averages = if (recording) listOf(context.getString(R.string.bat_note_on, on ?: early), context.getString(R.string.bat_note_off, off ?: early)) else emptyList()
+        val rest = listOfNotNull(source(context, heat)) + averages
         val why = if (recording && (on == null || off == null || s?.clear?.all != true)) context.getString(R.string.bat_early_why) else null
         return BatteryLines(now, average, rest, s?.since ?: 0, why)
+    }
+
+    private fun sign(heat: HeatLog.Now) = when {
+        heat.charging -> "+"
+        // Plugged in and not charging, it can go either way, and phones don't agree on how to say which.
+        heat.source != 0 -> ""
+        else -> MINUS
     }
 
     private val early get() = context.getString(R.string.bat_early)
@@ -125,6 +133,12 @@ internal class BatteryNotification(private val context: Context) {
     } ?: android.graphics.drawable.Icon.createWithResource(context, R.drawable.ms_battery_full)
 
     companion object {
+        /** "Wireless charger", or that it's there but gives nothing: full, say, or told to stop at 80%. */
+        fun source(context: Context, heat: HeatLog.Now): String? {
+            val name = context.getString(Source.name(heat.source) ?: return null)
+            return if (heat.charging) name else context.getString(R.string.source_idle, name)
+        }
+
         const val CHANNEL = "battery"
         private const val DOT = " · "
         private const val MINUS = "−"

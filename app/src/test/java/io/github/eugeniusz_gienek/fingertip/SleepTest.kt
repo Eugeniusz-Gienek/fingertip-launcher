@@ -342,6 +342,25 @@ class SleepWatchTest {
     }
 
     @Test
+    fun ifNobodyStandsOutItSaysThat() {
+        // Half the night awake, and nobody for longer than a few minutes.
+        helper(Waker(10244, "org.example.mail", "Mail", "*job*", 9 * MIN, 0), Waker(Recorder.SYSTEM, null, "", "*alarm*", 20 * MIN, 0), Waker(10300, "org.example.idle", "Idle", "x", 20_000, 0))
+        open(night(System.currentTimeMillis(), 8 * HOUR, 0.5))
+        val all = texts()
+        assertTrue(all.toString(), app.getString(R.string.sleep_many) in all && app.getString(R.string.sleep_who) !in all)
+        assertTrue(all.toString(), "Mail" in all && app.getString(R.string.mon_system) in all && "Idle" !in all)
+        tapRow("Mail")
+        assertTrue(shadowOf(ShadowAlertDialog.getLatestAlertDialog()).message.toString().contains("9 min"))
+    }
+
+    @Test
+    fun ifNobodyIsNamedItSaysThatToo() {
+        helper()
+        open(night(System.currentTimeMillis(), 8 * HOUR, 0.5))
+        assertTrue(texts().toString(), app.getString(R.string.sleep_nobody) in texts())
+    }
+
+    @Test
     fun withoutTheHelperItSaysWhoCouldTell() {
         open(night(System.currentTimeMillis(), 8 * HOUR, 0.02))
         assertTrue(texts().toString(), app.getString(R.string.sleep_need) in texts())

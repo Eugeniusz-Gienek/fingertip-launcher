@@ -25,12 +25,14 @@ import io.github.eugeniusz_gienek.fingertip.battery.BatteryMath
 import io.github.eugeniusz_gienek.fingertip.battery.BatteryReport
 import io.github.eugeniusz_gienek.fingertip.battery.BatterySettings
 import io.github.eugeniusz_gienek.fingertip.battery.Charge
+import io.github.eugeniusz_gienek.fingertip.battery.AtFull
 import io.github.eugeniusz_gienek.fingertip.battery.Clear
 import io.github.eugeniusz_gienek.fingertip.battery.ColumnsView
 import io.github.eugeniusz_gienek.fingertip.battery.HealthView
 import io.github.eugeniusz_gienek.fingertip.battery.Part
 import io.github.eugeniusz_gienek.fingertip.battery.Sample
 import io.github.eugeniusz_gienek.fingertip.battery.Session
+import io.github.eugeniusz_gienek.fingertip.battery.Source
 import io.github.eugeniusz_gienek.fingertip.battery.UsageMark
 import io.github.eugeniusz_gienek.fingertip.monitor.ChipsView
 import io.github.eugeniusz_gienek.fingertip.monitor.HelperClient
@@ -70,11 +72,11 @@ private class Pretend(var time: Long, val capacity: Int, var charge: Double, val
     private var mean = 0
 
     /** [rate]: µAh per hour, going out if negative. Asleep for [asleep] of the time. */
-    fun go(ms: Long, rate: Double, screen: Boolean, plugged: Boolean = false, asleep: Double = 0.0, watts: Double = 10.0, tenths: Int = 300) {
+    fun go(ms: Long, rate: Double, screen: Boolean, plugged: Boolean = false, asleep: Double = 0.0, watts: Double = 10.0, tenths: Int = 300, source: Int = 0) {
         var left = ms
         while (left > 0) {
-            sample(screen, plugged, if (plugged) watts else abs(rate) / 1_000_000 * 4, tenths)
-            mean = if (screen && !plugged) abs(rate).toInt() else 0
+            sample(screen, plugged, if (plugged) watts else abs(rate) / 1_000_000 * 4, tenths, source)
+            mean = if (screen || plugged) abs(rate).toInt() else 0
             val step = minOf(MIN, left)
             time += step
             elapsed += step
@@ -84,9 +86,9 @@ private class Pretend(var time: Long, val capacity: Int, var charge: Double, val
         }
     }
 
-    fun sample(screen: Boolean, plugged: Boolean, watts: Double = 1.0, tenths: Int = 300) {
+    fun sample(screen: Boolean, plugged: Boolean, watts: Double = 1.0, tenths: Int = 300, source: Int = 0) {
         samples += Sample(
-            time, elapsed, awake, boot, charge.toInt(), (charge * 100 / capacity + 1e-9).toInt(), tenths, 4000, (watts / 4 * 1_000_000).toInt(), plugged, screen, mean,
+            time, elapsed, awake, boot, charge.toInt(), (charge * 100 / capacity + 1e-9).toInt(), tenths, 4000, (watts / 4 * 1_000_000).toInt(), plugged, screen, mean, source,
         )
     }
 }
@@ -384,6 +386,8 @@ class BatteryMathTest {
         assertEquals(listOf(true, false, true), after(on = 2 * MIN, off = 0))
         assertEquals(listOf(true, false, false), after(on = 100_000, off = 70_000))
         assertEquals(listOf(true, true, true), after(on = 5 * MIN, off = 40 * MIN))
+        // Hours of screen: a few percent of that are more than the rest of the day.
+        assertEquals(listOf(true, false, true), after(on = 5 * HOUR, off = 40 * MIN))
 
         fun samples(vararg charge: Int) = charge.mapIndexed { i, c -> Sample(start + i * MIN, i * MIN, i * MIN, 1, c, 90, 0, 0, 0, false, true) }
         assertEquals(1_000, BatteryMath.step(samples(4_000_000, 3_996_000, 3_996_000, 3_995_000, 3_990_000), 4_500_000))
@@ -462,6 +466,168 @@ class BatteryMathTest {
         near(310_000.0, then.rate, 1_000.0)
     }
 
+    /**
+     * What a phone writes down that doesn't count: the level in steps of 0.01%, times what it [believes] a full
+     * battery is. And only every third minute.
+     */
+    private fun List<Sample>.believing(believes: Int, capacity: Int): List<Sample> {
+        var said = 0
+        return mapIndexed { i, s ->
+            if (i % 3 == 0 || s.plugged) said = (s.charge * 10_000L / capacity * believes / 10_000).toInt()
+            Sample(s.time, s.elapsed, s.awake, s.boot, said, s.level, s.tenths, s.millivolts, s.microamps, s.plugged, s.screenOn, s.mean, s.source)
+        }
+    }
+
+    @Test
+    fun aCounterThatOnlyBelievesIsHeldAgainstTheCurrent() {
+        // Worn down to 4000 mAh, but it still counts with 4800.
+        val b = Pretend(start, 4_000_000, 3_680_000.0)
+        repeat(6) {
+            b.go(10 * MIN, -350_000.0, screen = true)
+            b.go(HOUR, -60_000.0, screen = false, asleep = 0.6)
+        }
+        b.sample(screen = true, plugged = false)
+        val s = Session.of(b.samples.believing(4_800_000, 4_000_000), 0, 5000)!!
+        near(4_000_000.0, s.full.toDouble(), 120_000.0)
+        near(350_000.0, s.on.rate, 1_000.0)
+        near(60_000.0, s.off.rate, 4_000.0)
+        near(710_000.0, s.all.used, 25_000.0)
+        assertTrue(s.clear.on && s.clear.off && s.clear.all)
+        // Too few looks to compare: then the phone is all there is to go by.
+        val short = Pretend(start, 4_000_000, 3_780_000.0)
+        short.go(10 * MIN, -350_000.0, screen = true)
+        short.sample(screen = true, plugged = false)
+        assertFalse(BatteryMath.real(short.samples.believing(4_800_000, 4_000_000)).byCurrent)
+    }
+
+    @Test
+    fun healthIsMeasuredNotBelieved() {
+        val b = Pretend(start, 4_000_000, 1_200_000.0) // 30%
+        b.go(20 * MIN, -300_000.0, screen = true)
+        b.go(2 * HOUR, 1_100_000.0, screen = false, plugged = true)
+        b.go(20 * MIN, 300_000.0, screen = true, plugged = true)
+        b.go(HOUR, -300_000.0, screen = true)
+        val raw = b.samples.believing(4_800_000, 4_000_000)
+        val r = BatteryReport.make(raw, emptyList(), 5000, ZoneId.of("UTC")) { _, _ -> emptyList() }
+        near(4_000_000.0, r.capacity.toDouble(), 50_000.0)
+        assertEquals(r.capacity, r.full)
+        near(2_300_000.0, r.charges.single().gained.toDouble(), 30_000.0)
+        near(300_000.0, r.drain!!.on.rate, 1_000.0)
+        assertEquals("never at 100%, so nobody knows what the phone thinks", 0, r.believed)
+        // Some phones give the current without a sign. Then it's no help to tell in from out, but it still counts.
+        val signed = raw.map { Sample(it.time, it.elapsed, it.awake, it.boot, it.charge, it.level, 300, 4000, if (it.plugged) it.mean else -it.mean, it.plugged, it.screenOn, it.mean) }
+        near(r.capacity.toDouble(), BatteryReport.make(signed, emptyList(), 5000, ZoneId.of("UTC")) { _, _ -> emptyList() }.capacity.toDouble(), 1.0)
+        // Without the current the phone's word has to do.
+        val blind = raw.map { Sample(it.time, it.elapsed, it.awake, it.boot, it.charge, it.level, 300, 4000, 0, it.plugged, it.screenOn) }
+        near(4_800_000.0, BatteryReport.make(blind, emptyList(), 5000, ZoneId.of("UTC")) { _, _ -> emptyList() }.capacity.toDouble(), 50_000.0)
+    }
+
+    @Test
+    fun aCounterThatStartsAnewIsNotADrain() {
+        val b = Pretend(start, 4_500_000, 4_050_000.0)
+        b.go(HOUR, -400_000.0, screen = true)
+        b.go(5 * HOUR, -50_000.0, screen = false)
+        b.go(HOUR, -400_000.0, screen = true)
+        b.go(5 * HOUR, -50_000.0, screen = false)
+        b.sample(screen = true, plugged = false)
+        // The phone was restarted after four hours, and its counter begins somewhere else.
+        val raw = b.samples.map { if (it.time < start + 4 * HOUR) it else it.copy(charge = it.charge - 2_600_000) }
+        val s = Session.of(raw, 4_500_000, 5000)!!
+        near(400_000.0, s.on.rate, 1_000.0)
+        near(50_000.0, s.off.rate, 2_000.0)
+        assertEquals(1_300_000.0, s.all.used, 10_000.0)
+        // A phone that was off for the night has really lost some.
+        val gap = b.samples.filter { it.time < start + 2 * HOUR || it.time > start + 6 * HOUR + 30 * MIN }
+        assertEquals(1_300_000.0, Session.of(gap, 4_500_000, 5000)!!.all.used, 10_000.0)
+    }
+
+    @Test
+    fun halfACurrentIsNoReasonToHalveTheBattery() {
+        // Two cells, and the phone tells the current of one.
+        val b = Pretend(start, 4_500_000, 1_350_000.0)
+        b.go(20 * MIN, -300_000.0, screen = true)
+        b.go(2 * HOUR, 1_300_000.0, screen = false, plugged = true)
+        repeat(4) {
+            b.go(10 * MIN, -400_000.0, screen = true)
+            b.go(HOUR, -40_000.0, screen = false)
+        }
+        b.sample(screen = true, plugged = false)
+        val half = b.samples.map { Sample(it.time, it.elapsed, it.awake, it.boot, it.charge, it.level, 300, 4000, it.microamps / 2, it.plugged, it.screenOn, it.mean / 2) }
+        val r = BatteryReport.make(half, emptyList(), 5000, ZoneId.of("UTC")) { _, _ -> emptyList() }
+        near(4_500_000.0, r.capacity.toDouble(), 50_000.0)
+        near(400_000.0, r.drain!!.on.rate, 10_000.0)
+        near(40_000.0, r.drain!!.off.rate, 4_000.0)
+    }
+
+    @Test
+    fun knowsWhetherAFullBatteryRests() {
+        fun night(tail: Long, then: Double, ms: Long): AtFull {
+            val b = Pretend(start, 4_500_000, 4_050_000.0)
+            b.go(30 * MIN, 900_000.0, screen = false, plugged = true)
+            // 100% is shown, and it's still being topped up.
+            b.go(tail, 200_000.0, screen = false, plugged = true)
+            b.go(ms, then, screen = false, plugged = true, watts = abs(then) / 250_000)
+            b.go(10 * MIN, -300_000.0, screen = true)
+            return BatteryMath.atFull(b.samples, 4_500_000)
+        }
+        val good = night(tail = 20 * MIN, then = 0.0, ms = 2 * HOUR)
+        assertEquals(true, good.rests)
+        near(120.0 * MIN, good.rest.toDouble(), 2.0 * MIN)
+        near(140.0 * MIN, good.ms.toDouble(), 3.0 * MIN)
+        assertEquals(false, night(tail = 20 * MIN, then = 60_000.0, ms = 2 * HOUR).rests)
+        assertEquals("too short to tell", null, night(tail = 10 * MIN, then = 60_000.0, ms = 20 * MIN).rests)
+        // Never full on the cable.
+        val b = Pretend(start, 4_500_000, 2_250_000.0)
+        b.go(HOUR, 900_000.0, screen = false, plugged = true)
+        assertEquals(0L, BatteryMath.atFull(b.samples, 4_500_000).ms)
+    }
+
+    /** Charges at a steady [rate], warm by [tenths], then the phone is used until it's down to [then] µAh. */
+    private fun Pretend.charge(to: Double, rate: Double, tenths: Int, source: Int, then: Double) {
+        go(((to - charge) / rate * HOUR).toLong(), rate, screen = false, plugged = true, tenths = tenths, source = source)
+        go(((charge - then) / 500_000 * HOUR).toLong(), -500_000.0, screen = true)
+    }
+
+    @Test
+    fun cableAndWirelessAreComparedWhereBothWereUsed() {
+        val b = Pretend(start, 4_500_000, 900_000.0) // 20%
+        // By cable: 50% an hour up to 60%, and above that half of it, as phones do.
+        repeat(2) {
+            b.go(48 * MIN, 2_250_000.0, screen = false, plugged = true, tenths = 330, source = Source.CHARGER)
+            b.charge(4_050_000.0, 1_125_000.0, 340, Source.CHARGER, then = if (it == 0) 900_000.0 else 2_250_000.0)
+        }
+        // Wirelessly only from 50% to 80%: 30% an hour, and warmer.
+        b.charge(3_600_000.0, 1_350_000.0, 370, Source.WIRELESS, then = 3_000_000.0)
+        val charges = BatteryMath.charges(b.samples)
+        assertEquals(listOf(Source.CHARGER, Source.CHARGER, Source.WIRELESS), charges.map { it.source })
+        val w = BatteryMath.ways(b.samples, charges)!!
+        assertTrue(w.comparable)
+        assertEquals(2 to 1, w.cable.charges to w.wireless.charges)
+        assertTrue("${w.from}..${w.to}", w.from in 50..52 && w.to in 78..80)
+        near(30.0, w.wireless.perHour, 1.0)
+        near(370.0, w.wireless.tenths, 1.0)
+        // Ten of those percents at 50, twenty at 25: 30 of them in an hour. All of its charging was faster.
+        near(30.0, w.cable.perHour, 1.5)
+        near(337.0, w.cable.tenths, 2.0)
+    }
+
+    @Test
+    fun nothingIsComparedByChance() {
+        val b = Pretend(start, 4_500_000, 900_000.0)
+        b.charge(2_250_000.0, 2_250_000.0, 330, Source.CHARGER, then = 2_200_000.0)
+        assertEquals("never charged wirelessly", null, BatteryMath.ways(b.samples, BatteryMath.charges(b.samples)))
+        b.charge(3_600_000.0, 1_350_000.0, 370, Source.WIRELESS, then = 3_500_000.0)
+        val w = BatteryMath.ways(b.samples, BatteryMath.charges(b.samples))!!
+        assertFalse(w.comparable)
+        assertEquals(1 to 1, w.cable.charges to w.wireless.charges)
+        // From before the launcher asked where the power comes from.
+        val old = Pretend(start, 4_500_000, 900_000.0)
+        old.charge(4_050_000.0, 2_250_000.0, 330, 0, then = 900_000.0)
+        val charges = BatteryMath.charges(old.samples)
+        assertEquals(0, charges.single().source)
+        assertEquals(null, BatteryMath.ways(old.samples, charges))
+    }
+
     @Test
     fun aCounterBelowZeroIsFine() {
         // Some phones count from wherever they were when they started.
@@ -509,7 +675,7 @@ class BatteryScreenTest {
     @After
     fun stop() = BatteryLog.reset()
 
-    private fun plug(level: Int, plugged: Boolean, charge: Int = level * 46_000) {
+    private fun plug(level: Int, plugged: Boolean, charge: Int = level * 46_000, source: Int = Source.CHARGER) {
         shadowOf(app.getSystemService(BatteryManager::class.java)).apply {
             setIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER, charge)
             setIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW, -400_000)
@@ -518,7 +684,7 @@ class BatteryScreenTest {
         app.sendStickyBroadcast(
             Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_LEVEL, level).putExtra(BatteryManager.EXTRA_SCALE, 100)
                 .putExtra(BatteryManager.EXTRA_TEMPERATURE, 312).putExtra(BatteryManager.EXTRA_VOLTAGE, 4000)
-                .putExtra(BatteryManager.EXTRA_PLUGGED, if (plugged) BatteryManager.BATTERY_PLUGGED_AC else 0)
+                .putExtra(BatteryManager.EXTRA_PLUGGED, if (plugged) source else 0)
                 .putExtra(BatteryManager.EXTRA_CYCLE_COUNT, 412),
         )
         settle()
@@ -606,8 +772,12 @@ class BatteryScreenTest {
     }
 
     @Test
-    fun aRecordFromBeforeGoesOn() {
-        // As 1.2.0 wrote it.
+    fun aRecordFromBeforeGoesOn() = goesOn(version = 1) // as 1.2.0 wrote it
+
+    @Test
+    fun aRecordFromADevelopmentBuildGoesOn() = goesOn(version = 2)
+
+    private fun goesOn(version: Int) {
         app.getDatabasePath("battery.db").apply { parentFile!!.mkdirs() }.let { SQLiteDatabase.openOrCreateDatabase(it, null) }.use { db ->
             db.execSQL(
                 "CREATE TABLE samples (time INTEGER NOT NULL, elapsed INTEGER NOT NULL, awake INTEGER NOT NULL, boot INTEGER NOT NULL, " +
@@ -619,7 +789,9 @@ class BatteryScreenTest {
                     "to_level INTEGER NOT NULL, gained INTEGER NOT NULL, capacity INTEGER NOT NULL, max_tenths INTEGER NOT NULL, peak_watts REAL NOT NULL)",
             )
             db.execSQL("INSERT INTO samples VALUES (${System.currentTimeMillis() - 60_000}, 1, 1, 1, 3700000, 81, 300, 4000, -5, 0, 1)")
-            db.version = 1
+            db.execSQL("INSERT INTO charges VALUES (${System.currentTimeMillis() - 3 * DAY}, ${System.currentTimeMillis() - 3 * DAY + HOUR}, $HOUR, 20, 80, 2700000, 4500000, 360, 21.5)")
+            if (version == 2) db.execSQL("ALTER TABLE samples ADD COLUMN mean INTEGER NOT NULL DEFAULT 0")
+            db.version = version
         }
         settings.record = true
         BatteryLog.start(app)
@@ -627,6 +799,47 @@ class BatteryScreenTest {
         val levels = record().first.map { it.level }
         assertEquals(listOf(81, 80), levels.distinct())
         assertEquals(0, record().first.first().mean)
+        assertEquals(80 to 0, record().second.single().let { it.toLevel to it.source })
+    }
+
+    @Test
+    fun writesDownWhereThePowerComesFrom() {
+        settings.record = true
+        plug(50, plugged = false)
+        BatteryLog.start(app)
+        settle()
+        for (level in 50..54) plug(level, plugged = true, source = Source.WIRELESS)
+        // From the pad straight onto the cable: that's news, even at the same level.
+        plug(54, plugged = true, source = Source.USB)
+        plug(54, plugged = false)
+        settle()
+        val (samples, charges) = record()
+        assertEquals(listOf(0, Source.WIRELESS, Source.USB, 0), samples.map { it.source }.fold(emptyList<Int>()) { out, s -> if (out.lastOrNull() == s) out else out + s })
+        assertEquals("most of it", Source.WIRELESS, charges.single().source)
+        BatteryLog.stop()
+        settle()
+    }
+
+    @Test
+    fun showsWhichIsFasterAndWarmer() {
+        val end = System.currentTimeMillis()
+        val b = Pretend(end - DAY, 4_600_000, 1_380_000.0) // 30%
+        b.go(HOUR, 2_300_000.0, screen = false, plugged = true, tenths = 330, source = Source.CHARGER)
+        b.go(5 * HOUR, -460_000.0, screen = true)
+        b.go(HOUR, 1_150_000.0, screen = false, plugged = true, tenths = 370, source = Source.WIRELESS)
+        b.go(HOUR, -460_000.0, screen = true)
+        b.sample(screen = true, plugged = false)
+        BatteryLog.write(app, b.samples)
+        settings.record = true
+        val a = home()
+        a.showBattery()
+        settle()
+        val all = texts()
+        shown(R.string.ways_title)
+        // Read once a minute, so give or take one.
+        assertTrue(all.toString(), all.any { it in listOf("49%/h", "50%/h", "51%/h") } && all.any { it in listOf("24%/h", "25%/h", "26%/h") })
+        assertTrue(all.toString(), all.any { it.startsWith("charges: 1 · 33.0") } && all.any { it.startsWith("charges: 1 · 37.0") })
+        assertTrue("and the last charge says what it was", all.any { it.endsWith(app.getString(R.string.source_wireless)) })
     }
 
     @Test
@@ -642,10 +855,10 @@ class BatteryScreenTest {
         assertEquals(true, done)
         val lines = out.toString().trim().lines()
         assertEquals(record().first.size + 1, lines.size)
-        assertEquals(13, lines[0].split(",").size)
+        assertEquals(14, lines[0].split(",").size)
         val first = lines[1].split(",")
         val s = record().first.first()
-        assertEquals(13, first.size)
+        assertEquals(14, first.size)
         assertEquals(s.time.toString() to s.charge.toString(), first[1] to first[5])
     }
 
@@ -684,6 +897,46 @@ class BatteryScreenTest {
         assertEquals(40, row.measuredHeight)
         assertEquals(listOf(0 to 0, 210 to 0, 0 to 50), lines(619))
         assertEquals(90, row.measuredHeight)
+    }
+
+    @Test
+    fun atFullItSaysWhatThePhoneDoesAndWhatHelps() {
+        val end = System.currentTimeMillis()
+        val b = Pretend(end - 6 * HOUR, 4_600_000, 4_140_000.0)
+        b.go(HOUR, 460_000.0, screen = false, plugged = true)
+        b.go(2 * HOUR, 0.0, screen = false, plugged = true, watts = 0.0)
+        b.go(3 * HOUR, -300_000.0, screen = true)
+        b.sample(screen = true, plugged = false)
+        BatteryLog.write(app, b.samples)
+        settings.record = true
+        settings.design = 5000
+        val a = home()
+        a.showBattery()
+        settle()
+        val all = texts()
+        assertTrue(all.toString(), app.getString(R.string.full_rests, "1 hr, 59 min", "100%") in all)
+        assertTrue(all.toString(), app.getString(R.string.full_harm, "80%", "90%") in all)
+        assertTrue("what the phone itself believes", all.any { it.endsWith("full: 4,600 mAh") })
+        tap(R.string.bat_settings)
+        assertEquals(Intent.ACTION_POWER_USAGE_SUMMARY, shadowOf(a).nextStartedActivity.action)
+    }
+
+    @Test
+    fun onTheCableNothingIsAnAnswerToo() {
+        settings.record = true
+        plug(100, plugged = true)
+        BatteryLog.start(app)
+        settle()
+        current(0)
+        shadowOf(BatteryLog.looper).idleFor(Duration.ofSeconds(30))
+        current(-30_000)
+        shadowOf(BatteryLog.looper).idleFor(Duration.ofSeconds(6))
+        plug(100, plugged = false)
+        settle()
+        val unplugged = record().first.last()
+        assertTrue("${unplugged.mean}", unplugged.mean in 1..10_000)
+        BatteryLog.stop()
+        settle()
     }
 
     @Test

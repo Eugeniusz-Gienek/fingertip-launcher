@@ -27,6 +27,11 @@ internal class BatteryReport(
     val since: Long,
     /** The steps the counter moves in, µAh. */
     val step: Int,
+    /** Cable against wireless; null if it was never charged wirelessly. */
+    val ways: Ways?,
+    val atFull: AtFull,
+    /** What the phone itself takes for a full battery, µAh; 0 if it doesn't say. */
+    val believed: Int,
 ) {
     /** For the [drain]. */
     val clear: Clear? = drain?.let { Clear(it.on, it.off, step, full, plugged = false) }
@@ -50,9 +55,11 @@ internal class BatteryReport(
          */
         fun make(raw: List<Sample>, kept: List<Charge>, designMah: Int, zone: ZoneId, marks: (Long, Long) -> List<UsageMark>): BatteryReport {
             val tells = BatteryMath.tells(raw)
-            val samples = BatteryMath.normalize(raw, if (designMah > 0) designMah * 1000 else SOME_BATTERY)
+            val normal = BatteryMath.normalize(raw, if (designMah > 0) designMah * 1000 else SOME_BATTERY)
+            val real = BatteryMath.real(normal)
+            val samples = real.samples
             // The same charge may be in both; the fresh one also knows its graph.
-            val fresh = BatteryMath.news(kept, BatteryMath.charges(samples))
+            val fresh = BatteryMath.news(kept, BatteryMath.charges(samples, real))
             val charges = (kept.associateBy { it.from } + fresh.associateBy { it.from }).values.sortedBy { it.from }
                 .let { all -> if (tells) all else all.map { it.withoutCapacity() } }
             val capacity = BatteryMath.capacityNow(charges)
@@ -63,10 +70,10 @@ internal class BatteryReport(
             val stretch = BatteryMath.sinceCharge(samples)
             val drain = stretch?.let { r ->
                 val part = samples.subList(r.first, r.last + 1)
-                BatteryMath.drain(part, marks(part.first().time, part.last().time))
+                BatteryMath.drain(part, marks(part.first().time, part.last().time), real.amps)
             }
             val week = samples.lastOrNull()?.let { last -> samples.dropWhile { it.time < last.time - WEEK_MS } }.orEmpty()
-            val usual = BatteryMath.drain(week, emptyList())
+            val usual = BatteryMath.drain(week, emptyList(), real.amps)
             fun rate(p: Part) = if (p.ms < ENOUGH_MS || full <= 0) 0.0 else p.rate * 100 / full
 
             return BatteryReport(
@@ -87,9 +94,12 @@ internal class BatteryReport(
                 ),
                 since = listOfNotNull(charges.firstOrNull()?.from, samples.firstOrNull()?.time).minOrNull() ?: 0,
                 step = BatteryMath.step(samples, full),
+                ways = BatteryMath.ways(samples, charges),
+                atFull = BatteryMath.atFull(samples, full),
+                believed = BatteryMath.believed(normal, designMah * 1000),
             )
         }
 
-        private fun Charge.withoutCapacity() = Charge(from, to, ms, fromLevel, toLevel, gained, 0, maxTenths, peakWatts, power)
+        private fun Charge.withoutCapacity() = Charge(from, to, ms, fromLevel, toLevel, gained, 0, maxTenths, peakWatts, power, source)
     }
 }

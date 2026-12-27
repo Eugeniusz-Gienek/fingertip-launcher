@@ -226,8 +226,9 @@ internal class BatteryScreen(
         val heat = HeatLog.now(activity)
         now.text = listOfNotNull(
             heat.watts?.let { text(if (heat.charging) R.string.mon_power_charging else R.string.mon_power_using, formats.measure(it, MeasureUnit.WATT, 1)) },
-            heat.amps?.let { (if (heat.charging) "+" else "−") + number((it * 1000).roundToInt()) + " mA" },
+            heat.amps?.let { (if (heat.charging) "+" else if (heat.source != 0) "" else "−") + number((it * 1000).roundToInt()) + " mA" },
             heat.celsius?.let(formats::celsius),
+            BatteryNotification.source(activity, heat),
         ).joinToString(" · ")
 
         val r = report
@@ -295,6 +296,8 @@ internal class BatteryScreen(
         }
         health(r)
         lastCharge(r)
+        ways(r)
+        atFull(r)
         drain(r)
         sleep(r)
         history(r)
@@ -377,6 +380,7 @@ internal class BatteryScreen(
         val parts = listOfNotNull(
             androidHealth?.let { text(R.string.bat_android_health, formats.percent(it.toFloat(), 0)) },
             cycles.takeIf { it > 0 }?.let { text(R.string.bat_android_cycles, number(it)) },
+            report?.believed?.takeIf { it > 0 }?.let { text(R.string.bat_android_full, mah(it.toDouble())) },
         )
         return if (parts.isEmpty()) null else text(R.string.bat_android, parts.joinToString(", "))
     }
@@ -423,6 +427,7 @@ internal class BatteryScreen(
             if (r.tells) "+" + mah(c.gained.toDouble()) else null,
             c.peakWatts.takeIf { it > 0 }?.let { text(R.string.bat_up_to, formats.measure(it, MeasureUnit.WATT, 0)) },
             c.maxTenths.takeIf { it > 0 }?.let { text(R.string.bat_up_to, formats.celsius(it / 10f)) },
+            Source.name(c.source)?.let { text(it) },
         ).joinToString(" · ")
         if (c.power.size > 2) {
             val columns = columns(c)
@@ -449,6 +454,43 @@ internal class BatteryScreen(
                 if (c.fromLevel < other - 5) text(R.string.bat_wear_to, formats.percent(other.toFloat(), 0), cycles(BatteryMath.wear(c.fromLevel, other))) else null,
             ).joinToString(" "),
         )
+    }
+
+    /** Which is faster, which is warmer. Only for those who have both. */
+    private fun ways(r: BatteryReport) {
+        val w = r.ways ?: return
+        section(R.string.ways_title, "")
+        val fastest = maxOf(w.cable.perHour, w.wireless.perHour, 0.001)
+        for ((title, way) in listOf(R.string.ways_cable to w.cable, R.string.ways_wireless to w.wireless)) {
+            val sub = listOfNotNull(
+                text(R.string.ways_charges, number(way.charges)),
+                if (w.comparable) text(R.string.ways_warm, formats.celsius((way.tenths / 10).toFloat())) else null,
+            ).joinToString(" · ")
+            val speed = if (w.comparable) text(R.string.bat_per_hour, formats.percent(way.perHour.toFloat(), 0)) else "–"
+            add(kit.row(text(title), sub, speed, if (w.comparable) (way.perHour / fastest).toFloat() else 0f, MonitorColors.APPS[2]))
+        }
+        fun percent(level: Int) = formats.percent(level.toFloat(), 0)
+        note(if (w.comparable) text(R.string.ways_note, percent(w.from), percent(w.to)) else text(R.string.ways_early, percent(40), percent(60)))
+    }
+
+    /** Does it rest, or does it keep working? And why neither is what it likes. */
+    private fun atFull(r: BatteryReport) {
+        val f = r.atFull
+        section(R.string.full_title, if (f.ms >= 60_000) text(R.string.full_week, formats.duration(f.ms / 60_000 * 60_000)) else "")
+        if (f.ms < 60_000) {
+            note(text(R.string.full_none))
+            return
+        }
+        fun percent(level: Int) = formats.percent(level.toFloat(), 0)
+        note(
+            when (f.rests) {
+                true -> text(R.string.full_rests, formats.duration(f.rest / 60_000 * 60_000), percent(100))
+                false -> text(R.string.full_works)
+                null -> text(R.string.full_unknown)
+            },
+        )
+        note(text(R.string.full_harm, percent(80), percent(90)), 8)
+        add(chips(kit.chip(text(R.string.bat_settings)) { leave(Intent(Intent.ACTION_POWER_USAGE_SUMMARY), Intent(Settings.ACTION_SETTINGS)) }), 10)
     }
 
     /** The charging power as evenly spaced columns. */
@@ -563,22 +605,29 @@ internal class BatteryScreen(
                 add(chips(kit.chip(text(R.string.mon_title), openMonitor)), 8)
             }
         } else if (found != null) {
-            wakers(found)
+            wakers(found, enough && share < SleepWatch.GOOD)
+        } else if (enough && share < SleepWatch.GOOD) {
+            note(text(R.string.sleep_asking), 10)
         }
         val on = sleepAlert()
         add(chips(kit.chip(text(R.string.sleep_alert, text(if (on) R.string.state_on else R.string.state_off))) { switchSleepAlert(!on) }), 14)
     }
 
-    private fun wakers(found: Wakefulness) {
+    /** [poor]: did it sleep badly? Then there's an answer in any case, even if it's that nobody stands out. */
+    private fun wakers(found: Wakefulness, poor: Boolean) {
         // A minute here and there is how phones work.
         val least = maxOf(60_000L, found.screenOff / 10)
-        val apps = found.apps.filter { it.longest >= least }.take(MOST_WAKERS)
+        val clear = found.apps.filter { it.longest >= least }.take(MOST_WAKERS)
         val chips = listOf(
             Triple(R.string.wake_bluetooth, found.bluetooth, R.string.wake_bluetooth_do),
             Triple(R.string.wake_wifi, found.wifi, R.string.wake_wifi_do),
         ).filter { it.second >= maxOf(10 * 60_000L, found.screenOff * 2 / 5) }
-        if (apps.isEmpty() && chips.isEmpty()) return
-        note(text(R.string.sleep_who), 12)
+        val apps = if (clear.isEmpty() && chips.isEmpty() && poor) found.apps.filter { it.longest >= 60_000 }.take(MOST_WAKERS) else clear
+        if (apps.isEmpty() && chips.isEmpty()) {
+            if (poor) note(text(R.string.sleep_nobody), 10)
+            return
+        }
+        note(text(if (clear.isEmpty() && chips.isEmpty()) R.string.sleep_many else R.string.sleep_who), 12)
         val most = maxOf(apps.maxOfOrNull { it.longest } ?: 0, chips.maxOfOrNull { it.second } ?: 0).toFloat()
         for (w in apps) {
             val cause = Cause.of(w)

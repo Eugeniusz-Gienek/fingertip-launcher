@@ -1,10 +1,11 @@
 New: find out what keeps your phone awake
-- How much it really slept with the screen off
-- With the helper: which app didn't let it, and what you can do about it
+- How much it really slept, and with the helper: who didn't let it
 - A quiet word after a really bad night, easy to switch off
 
 Battery
-- The averages for screen on and off are right now, also with many short looks at the phone
-- "Too early to tell" instead of a made-up 0 mA
+- mAh and health from the measured current, not from what the phone believes
+- Cable or wireless: which is faster, which is warmer
+- What your phone does at 100% on the charger, and what helps
+- "Too early to tell" instead of made-up numbers
 - Save the record as CSV
-- No more crash on phones with an unusual charge counter
+- No more crash with an unusual charge counter
