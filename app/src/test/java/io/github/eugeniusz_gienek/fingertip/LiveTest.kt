@@ -306,6 +306,21 @@ class LiveTest {
     private fun posted(id: Int) = shadowOf(manager).getNotification(id)
 
     @Test
+    fun anUpdateBringsBackWhatWasOn() {
+        val updated = LiveService.AfterUpdate()
+        val intent = Intent(Intent.ACTION_MY_PACKAGE_REPLACED)
+        updated.onReceive(app, intent)
+        assertEquals("nothing was on", null, shadowOf(app).nextStartedService)
+        LiveSettings(app).batteryOn = true
+        updated.onReceive(app, Intent("something.else"))
+        assertEquals(null, shadowOf(app).nextStartedService)
+        updated.onReceive(app, intent)
+        assertEquals(LiveService::class.java.name, shadowOf(app).nextStartedService.component?.className)
+        val asked = app.packageManager.queryBroadcastReceivers(intent.setPackage(app.packageName), 0)
+        assertTrue("Android knows about it", asked.any { it.activityInfo.name == LiveService.AfterUpdate::class.java.name })
+    }
+
+    @Test
     fun eitherOneRunsWithoutTheOther() {
         val live = LiveSettings(app)
         live.batteryOn = true

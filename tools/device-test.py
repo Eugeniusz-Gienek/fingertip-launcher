@@ -766,6 +766,16 @@ if want("battery"):
     means = [m for m, lit in recorded("mean, screen")[-12:]]
     ok("the average current with the screen on is written down", any(m > 0 for m in means), str(means))
 
+    print("== an update while another app is open")
+    browse("still")
+    time.sleep(3)
+    was, looked = sh(f"pidof {PKG}"), len(recorded())
+    print(adb("install", "-r", args.apk, timeout=180))
+    ok("the notification is back by itself", bool(wait_for("it", lambda: sh(f"pidof {PKG}") not in ("", was) and posted(2), 30)))
+    ok("without going to the home screen", BURNER in front(), front())
+    flush()
+    ok("and the battery record goes on", len(recorded()) > looked, f"{looked} → {len(recorded())}")
+
     print("== next to the live one, and in it")
     home()
     open_battery()

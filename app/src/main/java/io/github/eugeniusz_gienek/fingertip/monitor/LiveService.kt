@@ -183,4 +183,18 @@ class LiveService : Service() {
             if (settings.on || settings.batteryOn) start(context) else context.stopService(Intent(context, LiveService::class.java))
         }
     }
+
+    /**
+     * An update ends the launcher, and Android only starts it again when someone goes back to the home screen. That can
+     * take a while, so this brings back the notifications and the battery record right away.
+     */
+    class AfterUpdate : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+            val app = context.applicationContext
+            if (BatterySettings(app).record) BatteryLog.start(app)
+            val settings = LiveSettings(app)
+            if (settings.on || settings.batteryOn) start(app)
+        }
+    }
 }

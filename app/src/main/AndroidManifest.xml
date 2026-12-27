@@ -82,6 +82,15 @@
                 android:value="Shows CPU, memory and battery use live in a notification the user has switched on" />
         </service>
 
+        <!-- After an update: the notifications and the battery record carry on, without waiting for the home screen. -->
+        <receiver
+            android:name=".monitor.LiveService$AfterUpdate"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- "Stop reminding me" in the reminder to start the helper. -->
         <receiver
             android:name=".monitor.HelperReminder$NoMoreReminders"

@@ -1,11 +1,13 @@
 New: find out what keeps your phone awake
 - How much it really slept, and with the helper: who didn't let it
-- A quiet word after a really bad night, easy to switch off
+- A quiet word after a really bad night
 
 Battery
-- mAh and health from the measured current, not from what the phone believes
+- mAh and health by the measured current
 - Cable or wireless: which is faster, which is warmer
 - What your phone does at 100% on the charger, and what helps
 - "Too early to tell" instead of made-up numbers
 - Save the record as CSV
 - No more crash with an unusual charge counter
+
+After an update the notifications come right back
