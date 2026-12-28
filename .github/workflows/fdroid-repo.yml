@@ -38,7 +38,7 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}fdroid/repo/
+      url: ${{ steps.deploy.outputs.page_url || steps.again.outputs.page_url }}fdroid/repo/
     steps:
       - uses: actions/checkout@v5
 
@@ -79,5 +79,14 @@ jobs:
         with:
           path: site
 
+      # GitHub sometimes doesn't see right away what has just been uploaded ("Found 0 artifacts"). So there's a second try
       - id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 45
+
+      - id: again
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
