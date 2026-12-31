@@ -542,4 +542,24 @@
     <string name="sleep_many">没有特别突出的，都是许多短暂的唤醒。让手机保持唤醒最久的是：</string>
     <string name="sleep_nobody">Android 没有指出具体是谁。许多短暂的唤醒加起来也不少。</string>
     <string name="sleep_asking">正在向助手查询是谁…</string>
+    <string name="look_wide">横屏时：%1$s</string>
+    <string name="wide_beside">时钟在应用旁边</string>
+    <string name="wide_columns">应用分两列</string>
+    <string name="wide_same">与竖屏相同</string>
+    <string name="send_setup">将设置发送到其他设备…</string>
+    <string name="import_what">要导入哪些内容？</string>
+    <string name="import_go">导入</string>
+    <string name="part_apps">主屏幕和底部栏上的应用</string>
+    <string name="part_names">应用名称、图标和隐藏的应用</string>
+    <string name="part_gestures">手势</string>
+    <string name="part_look">颜色、格式、对齐方式</string>
+    <string name="part_sizes">大小</string>
+    <string name="part_sizes_other">大小（在另一种屏幕上选择的）</string>
+    <string name="part_rest">键盘、A–Z 条、通知</string>
+    <string name="missing_item">此处未安装：%1$s</string>
+    <string name="missing_title">此处未安装</string>
+    <string name="missing_text">这些应用在你的设置中有自己的位置，安装后就会立即显示。点按其中一个即可获取。</string>
+    <string name="missing_store">在应用商店中查找</string>
+    <string name="missing_disabled">已安装但被停用：打开应用信息</string>
+    <string name="missing_forget">从设置中移除</string>
 </resources>

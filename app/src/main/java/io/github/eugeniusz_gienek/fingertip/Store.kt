@@ -39,6 +39,9 @@ class Store(context: Context) {
     /** Per-app icon version (one of [Icons.CHOICES]); apps not in here follow the global style. */
     val iconChoice: MutableMap<String, String> = readMap(KEY_ICON_CHOICE)
 
+    /** What the apps on home and in the bottom bar are called, for the day one of them isn't installed (yet). */
+    private val labels: MutableMap<String, String> = readMap(KEY_LABELS)
+
     var autoKeyboard by boolPref(KEY_AUTO_KEYBOARD, true)
     var quickScroll by boolPref(KEY_QUICK_SCROLL, true)
 
@@ -123,6 +126,9 @@ class Store(context: Context) {
 
     /** Clock, date and home list: one of [ALIGN_CENTER], [ALIGN_LEFT], [ALIGN_RIGHT]. */
     var homeAlign by stringPref(KEY_HOME_ALIGN, ALIGN_CENTER)
+
+    /** The home screen when it's wider than high: one of [WIDE_LAYOUTS]. */
+    var wideLayout by stringPref(KEY_WIDE_LAYOUT, WIDE_BESIDE)
 
     /**
      * Which library picture is on the home / lock screen, with the wallpaper id Android gave it.
@@ -238,6 +244,35 @@ class Store(context: Context) {
         if (choice == Icons.CUSTOM || choice == Icons.CUSTOM_MONO) setIconChoice(key, Icons.FOLLOW)
     }
 
+    // ---- apps that have a place here but aren't installed
+
+    /** Remembers the names of the apps in use while they're here to ask. */
+    fun learnLabels(installed: Map<String, String>) {
+        val before = labels.toMap()
+        val used = placedKeys()
+        for (key in used) installed[key]?.let { labels[key] = it }
+        labels.keys.retainAll(used)
+        if (labels != before) saveMap(KEY_LABELS, labels)
+    }
+
+    fun labelOf(key: String): String = names[key] ?: labels[key] ?: packageOf(key) ?: key
+
+    /** Every app with a place on home, in the bottom bar or on a gesture. */
+    fun placedKeys(): Set<String> = (favourites + dock + gestureAppKeys()).toSet()
+
+    /** Takes an app off home, the bottom bar and the gestures. */
+    fun forget(key: String) {
+        removeFavourite(key)
+        removeFromDock(key)
+        if (Gesture.appKeyOf(gestureUp) == key) gestureUp = Gesture.NONE
+        if (Gesture.appKeyOf(gestureDown) == key) gestureDown = Gesture.NONE
+        if (Gesture.appKeyOf(gestureLeft) == key) gestureLeft = Gesture.NONE
+        if (Gesture.appKeyOf(gestureRight) == key) gestureRight = Gesture.NONE
+        if (Gesture.appKeyOf(gestureDoubleTap) == key) gestureDoubleTap = Gesture.NONE
+        if (Gesture.appKeyOf(gestureClockTap) == key) gestureClockTap = Gesture.NONE
+        if (Gesture.appKeyOf(gestureDateTap) == key) gestureDateTap = Gesture.NONE
+    }
+
     /** Every key we keep something for, so an app whose main activity was renamed can be found again. */
     fun storedKeys(): Set<String> = (names.keys + favourites + dock + hidden + iconChoice.keys + gestureAppKeys()).toSet()
 
@@ -249,6 +284,7 @@ class Store(context: Context) {
     fun rekey(old: String, new: String) {
         names.remove(old)?.let { if (new !in names) names[new] = it }
         iconChoice.remove(old)?.let { if (new !in iconChoice) iconChoice[new] = it }
+        labels.remove(old)
         for (list in listOf(favourites, dock, hidden)) {
             val i = list.indexOf(old)
             if (i >= 0) {
@@ -273,8 +309,11 @@ class Store(context: Context) {
 
     // ---- export / import
 
-    /** [installed]: keys of the installed apps, so their custom images are included too. */
-    fun toJson(installed: Collection<String> = emptyList()): JSONObject {
+    /**
+     * [installed]: keys of the installed apps, so their custom images are included too.
+     * [screen]: how wide the screen is (its shorter side, in dp). Sizes that fit a phone may not fit a tablet.
+     */
+    fun toJson(installed: Collection<String> = emptyList(), screen: Int = 0): JSONObject {
         val images = JSONObject()
         for (key in storedKeys() + installed) {
             val f = customIconFile(key)
@@ -289,6 +328,8 @@ class Store(context: Context) {
             .put("names", JSONObject(names.toMap()))
             .put("iconChoice", JSONObject(iconChoice.toMap()))
             .put("customIcons", images)
+            .put("labels", JSONObject(labels.toMap()))
+            .put("screen", screen)
             .put("autoKeyboard", autoKeyboard)
             .put(
                 "gestures",
@@ -328,31 +369,65 @@ class Store(context: Context) {
                     .put("dockMono", dockMono)
                     .put("dockOn", dockOn)
                     .put("nextAlarm", nextAlarm)
-                    .put("homeAlign", homeAlign),
+                    .put("homeAlign", homeAlign)
+                    .put("wideLayout", wideLayout),
             )
     }
 
-    fun loadJson(source: JSONObject) {
+    /** Throws if that's something else than a setup file. */
+    fun requireSetup(source: JSONObject) {
         val format = source.optString("format")
         require(format == FORMAT || format == LEGACY_FORMAT) { "not a Fingertip Launcher setup file" }
+    }
+
+    /** Takes over [parts] of that setup; everything else stays as it is here. */
+    fun loadJson(source: JSONObject, parts: Set<SetupPart> = SetupPart.entries.toSet()) {
+        requireSetup(source)
         // Files from the launcher's private days (Sky Launcher) name its own actions "sky:<id>".
-        val json = if (format == LEGACY_FORMAT) {
+        val json = if (source.optString("format") == LEGACY_FORMAT) {
             JSONObject(source.toString().replace("\"" + LEGACY_KEY_PREFIX, "\"" + LauncherAction.KEY_PREFIX))
         } else {
             source
         }
-        fun fillList(arr: JSONArray?, into: MutableList<String>) {
-            into.clear()
-            if (arr != null) for (i in 0 until arr.length()) into.add(arr.getString(i))
-        }
-        fun fillMap(obj: JSONObject?, into: MutableMap<String, String>) {
-            into.clear()
-            if (obj != null) for (k in obj.keys()) into[k] = obj.getString(k)
-        }
-        fillList(json.optJSONArray("favourites"), favourites)
-        fillMap(json.optJSONObject("names"), names)
+        json.optJSONObject("labels")?.let { obj -> for (k in obj.keys()) labels[k] = obj.getString(k) }
         // Older setup files have no bottom bar, icons or colours: keep whatever is set now.
-        json.optJSONArray("dock")?.let { fillList(it, dock) }
+        if (SetupPart.APPS in parts) {
+            fillList(json.optJSONArray("favourites"), favourites)
+            json.optJSONArray("dock")?.let { fillList(it, dock) }
+        }
+        if (SetupPart.NAMES in parts) loadNames(json)
+        if (SetupPart.GESTURES in parts) loadGestures(json)
+        if (SetupPart.REST in parts) {
+            autoKeyboard = json.optBoolean("autoKeyboard", true)
+            quickScroll = json.optBoolean("quickScroll", quickScroll)
+            json.optJSONObject("live")?.let(live::fromJson)
+            helperReminder = json.optBoolean("helperReminder", helperReminder)
+            sleepAlert = json.optBoolean("sleepAlert", sleepAlert)
+        }
+        json.optJSONObject("look")?.let { look ->
+            if (SetupPart.SIZES in parts) loadSizes(look)
+            if (SetupPart.LOOK in parts) loadLook(look)
+        }
+        saveList(KEY_FAVOURITES, favourites)
+        saveList(KEY_DOCK, dock)
+        saveList(KEY_HIDDEN, hidden)
+        saveMap(KEY_NAMES, names)
+        saveMap(KEY_ICON_CHOICE, iconChoice)
+        saveMap(KEY_LABELS, labels)
+    }
+
+    private fun fillList(arr: JSONArray?, into: MutableList<String>) {
+        into.clear()
+        if (arr != null) for (i in 0 until arr.length()) into.add(arr.getString(i))
+    }
+
+    private fun fillMap(obj: JSONObject?, into: MutableMap<String, String>) {
+        into.clear()
+        if (obj != null) for (k in obj.keys()) into[k] = obj.getString(k)
+    }
+
+    private fun loadNames(json: JSONObject) {
+        fillMap(json.optJSONObject("names"), names)
         json.optJSONArray("hidden")?.let { fillList(it, hidden) }
         json.optJSONObject("iconChoice")?.let { obj ->
             fillMap(obj, iconChoice)
@@ -367,7 +442,9 @@ class Store(context: Context) {
                 }
             }
         }
-        autoKeyboard = json.optBoolean("autoKeyboard", true)
+    }
+
+    private fun loadGestures(json: JSONObject) {
         val gestures = json.optJSONObject("gestures")
         if (gestures != null) {
             fun gesture(name: String, now: String) = gestures.optString(name, now).takeIf { Gesture.isValid(it) } ?: now
@@ -382,40 +459,36 @@ class Store(context: Context) {
             // a setup file from before gestures were configurable
             gestureDoubleTap = if (json.optBoolean("doubleTapLock")) Gesture.of(LauncherAction.LOCK) else Gesture.NONE
         }
-        quickScroll = json.optBoolean("quickScroll", quickScroll)
-        json.optJSONObject("live")?.let(live::fromJson)
-        helperReminder = json.optBoolean("helperReminder", helperReminder)
-        sleepAlert = json.optBoolean("sleepAlert", sleepAlert)
-        json.optJSONObject("look")?.let { look ->
-            fun size(name: String, now: Float, range: ClosedFloatingPointRange<Float>) =
-                look.optDouble(name, now.toDouble()).toFloat().coerceIn(range)
-            clockSize = size("clockSize", clockSize, Look.CLOCK_RANGE)
-            dateSize = size("dateSize", dateSize, Look.DATE_RANGE)
-            homeSize = size("homeSize", homeSize, Look.APP_RANGE)
-            listSize = size("listSize", listSize, Look.APP_RANGE)
-            homeIconSize = size("homeIconSize", homeIconSize, Look.ICON_RANGE)
-            listIconSize = size("listIconSize", listIconSize, Look.ICON_RANGE)
-            dockIconSize = size("dockIconSize", dockIconSize, Look.ICON_RANGE)
-            look.optString("clockStyle").takeIf { it in Look.CLOCK_STYLES }?.let { clockStyle = it }
-            clockCustom = look.optString("clockCustom", clockCustom)
-            look.optString("dateStyle").takeIf { it in Look.DATE_STYLES }?.let { dateStyle = it }
-            dateCustom = look.optString("dateCustom", dateCustom)
-            if (look.has("textColor")) textColor = colorFromJson(look.optString("textColor"))
-            if (look.has("iconColor")) iconColor = colorFromJson(look.optString("iconColor"))
-            iconsHome = look.optBoolean("iconsHome", iconsHome)
-            iconsList = look.optBoolean("iconsList", iconsList)
-            iconMono = look.optBoolean("iconMono", iconMono)
-            iconRight = look.optBoolean("iconRight", iconRight)
-            dockMono = look.optBoolean("dockMono", dockMono)
-            dockOn = look.optBoolean("dockOn", dockOn)
-            nextAlarm = look.optBoolean("nextAlarm", nextAlarm)
-            look.optString("homeAlign").takeIf { it in ALIGNMENTS }?.let { homeAlign = it }
-        }
-        saveList(KEY_FAVOURITES, favourites)
-        saveList(KEY_DOCK, dock)
-        saveList(KEY_HIDDEN, hidden)
-        saveMap(KEY_NAMES, names)
-        saveMap(KEY_ICON_CHOICE, iconChoice)
+    }
+
+    private fun loadSizes(look: JSONObject) {
+        fun size(name: String, now: Float, range: ClosedFloatingPointRange<Float>) =
+            look.optDouble(name, now.toDouble()).toFloat().coerceIn(range)
+        clockSize = size("clockSize", clockSize, Look.CLOCK_RANGE)
+        dateSize = size("dateSize", dateSize, Look.DATE_RANGE)
+        homeSize = size("homeSize", homeSize, Look.APP_RANGE)
+        listSize = size("listSize", listSize, Look.APP_RANGE)
+        homeIconSize = size("homeIconSize", homeIconSize, Look.ICON_RANGE)
+        listIconSize = size("listIconSize", listIconSize, Look.ICON_RANGE)
+        dockIconSize = size("dockIconSize", dockIconSize, Look.ICON_RANGE)
+        look.optString("wideLayout").takeIf { it in WIDE_LAYOUTS }?.let { wideLayout = it }
+    }
+
+    private fun loadLook(look: JSONObject) {
+        look.optString("clockStyle").takeIf { it in Look.CLOCK_STYLES }?.let { clockStyle = it }
+        clockCustom = look.optString("clockCustom", clockCustom)
+        look.optString("dateStyle").takeIf { it in Look.DATE_STYLES }?.let { dateStyle = it }
+        dateCustom = look.optString("dateCustom", dateCustom)
+        if (look.has("textColor")) textColor = colorFromJson(look.optString("textColor"))
+        if (look.has("iconColor")) iconColor = colorFromJson(look.optString("iconColor"))
+        iconsHome = look.optBoolean("iconsHome", iconsHome)
+        iconsList = look.optBoolean("iconsList", iconsList)
+        iconMono = look.optBoolean("iconMono", iconMono)
+        iconRight = look.optBoolean("iconRight", iconRight)
+        dockMono = look.optBoolean("dockMono", dockMono)
+        dockOn = look.optBoolean("dockOn", dockOn)
+        nextAlarm = look.optBoolean("nextAlarm", nextAlarm)
+        look.optString("homeAlign").takeIf { it in ALIGNMENTS }?.let { homeAlign = it }
     }
 
     private fun colorToJson(c: Int): String = if (c == AUTO) "auto" else String.format(java.util.Locale.ROOT, "#%08X", c)
@@ -489,6 +562,11 @@ class Store(context: Context) {
         const val ALIGN_RIGHT = "right"
         val ALIGNMENTS = listOf(ALIGN_CENTER, ALIGN_LEFT, ALIGN_RIGHT)
 
+        const val WIDE_BESIDE = "beside"
+        const val WIDE_COLUMNS = "columns"
+        const val WIDE_SAME = "same"
+        val WIDE_LAYOUTS = listOf(WIDE_BESIDE, WIDE_COLUMNS, WIDE_SAME)
+
         const val DEFAULT_CLOCK_SIZE = 64f
         const val DEFAULT_DATE_SIZE = 18f
         const val DEFAULT_HOME_SIZE = 26f
@@ -517,6 +595,8 @@ class Store(context: Context) {
         private const val KEY_HIDDEN = "hidden"
         private const val KEY_NEXT_ALARM = "next_alarm"
         private const val KEY_HOME_ALIGN = "home_align"
+        private const val KEY_WIDE_LAYOUT = "wide_layout"
+        private const val KEY_LABELS = "labels"
         private const val KEY_MONITOR_USED = "monitor_used"
         private const val KEY_HELPER_SHIZUKU = "helper_via_shizuku"
         private const val KEY_HELPER_USED = "helper_used"

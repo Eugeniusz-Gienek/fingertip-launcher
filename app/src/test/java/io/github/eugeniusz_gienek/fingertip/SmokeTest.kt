@@ -24,6 +24,7 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageInfo
@@ -31,6 +32,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.os.Looper
 import android.os.Process
@@ -545,6 +547,189 @@ class SmokeTest {
         latest().getButton(AlertDialog.BUTTON_NEGATIVE).performClick() // Not now: on to the library
         idle()
         assertEquals(activity.getString(R.string.wp_library_title), shadowOf(latest()).title.toString())
+    }
+
+    // ---------------------------------------------------------------- tablets, and the setup from another device
+
+    /** In the window, and in full: what's cut off counts as well. */
+    private fun placeOf(v: View): Rect {
+        val at = IntArray(2)
+        v.getLocationInWindow(at)
+        return Rect(at[0], at[1], at[0] + v.width, at[1] + v.height)
+    }
+
+    /** Every launcher action on the home screen, and where the clock and their names ended up. */
+    private fun homeWithNames(wide: String? = null, size: Float? = null): Pair<Rect, List<Rect>> {
+        val store = Store(RuntimeEnvironment.getApplication())
+        for (a in LauncherAction.entries) store.addFavourite(a.key)
+        wide?.let { store.wideLayout = it }
+        size?.let { store.homeSize = it }
+        val activity = start()
+        activity.window.decorView.let {
+            val m = activity.resources.displayMetrics
+            it.measure(View.MeasureSpec.makeMeasureSpec(m.widthPixels, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(m.heightPixels, View.MeasureSpec.EXACTLY))
+            it.layout(0, 0, m.widthPixels, m.heightPixels)
+        }
+        val clock = views(activity.window.decorView, android.widget.TextClock::class.java).first()
+        val list = views(activity.window.decorView, AppColumns::class.java).single()
+        assertEquals(LauncherAction.entries.size, list.childCount)
+        return placeOf(clock) to (0 until list.childCount).map { placeOf(list.getChildAt(it)) }
+    }
+
+    /** Names in one column are centred to the pixel, give or take one. */
+    private fun columns(names: List<Rect>) = names.map { it.centerX() }.sorted().zipWithNext().count { (a, b) -> b - a > 5 } + 1
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-port")
+    fun onAPhoneTheClockIsOnTop() {
+        val (clock, names) = homeWithNames()
+        assertTrue("$clock $names", names.all { it.top >= clock.bottom })
+        assertEquals(1, columns(names))
+        assertEquals(names.sortedBy { it.top }, names)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h540dp-port")
+    fun namesThatDontFitGetASecondColumn() {
+        val (_, names) = homeWithNames(size = 20f)
+        assertEquals(2, columns(names))
+        val screen = RuntimeEnvironment.getApplication().resources.displayMetrics
+        assertTrue("$names", names.all { it.left >= 0 && it.right <= screen.widthPixels && it.bottom <= screen.heightPixels })
+        // Read downwards, then on to the next column.
+        assertTrue("$names", names[1].top >= names[0].bottom && names.last().left >= names[0].right)
+    }
+
+    @Test
+    @Config(qualifiers = "sw800dp-w1280dp-h800dp-land")
+    fun onATabletOnItsSideTheClockIsBesideTheApps() {
+        val (clock, names) = homeWithNames()
+        assertTrue("$clock $names", names.all { it.left >= clock.right })
+        assertEquals(1, columns(names))
+    }
+
+    @Test
+    @Config(qualifiers = "sw800dp-w1280dp-h800dp-land")
+    fun orInTwoColumns() {
+        val (clock, names) = homeWithNames(Store.WIDE_COLUMNS)
+        assertTrue("$clock $names", names.all { it.top >= clock.bottom })
+        assertEquals(2, columns(names))
+    }
+
+    @Test
+    @Config(qualifiers = "sw800dp-w1280dp-h800dp-land")
+    fun orAsWhenItsUpright() {
+        val (clock, names) = homeWithNames(Store.WIDE_SAME)
+        assertTrue("$clock $names", names.all { it.top >= clock.bottom })
+        assertEquals(1, columns(names))
+    }
+
+    @Test
+    @Config(qualifiers = "sw800dp-w1280dp-h800dp-land")
+    fun theLayoutCanBeChosenOnATablet() {
+        val activity = start()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, activity.requestedOrientation)
+        activity.showAppearance()
+        for (next in listOf(R.string.wide_beside, R.string.wide_columns, R.string.wide_same, R.string.wide_beside)) {
+            val label = activity.getString(R.string.look_wide, activity.getString(next))
+            shadowOf(latest()).clickOnItem(labels().indexOf(label).also { assertTrue("$label in ${labels()}", it >= 0) })
+            idle()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-port")
+    fun aPhoneStaysUprightAndHasNoSuchChoice() {
+        val activity = start()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_NOSENSOR, activity.requestedOrientation)
+        activity.showAppearance()
+        assertTrue(labels().none { it.startsWith(activity.getString(R.string.look_wide, "")) })
+    }
+
+    private fun setupFile(activity: MainActivity, json: String): Uri {
+        val uri = Uri.parse("content://downloads/setup.json")
+        shadowOf(activity.contentResolver).registerInputStreamSupplier(uri) { ByteArrayInputStream(json.toByteArray()) }
+        return uri
+    }
+
+    @Test
+    @Config(qualifiers = "sw800dp-w1280dp-h800dp-land")
+    fun aTappedSetupFileAsksWhatToTakeOver() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        idle()
+        val file = """{"format":"fingertip-launcher","version":1,"screen":411,"favourites":["org.mozilla.firefox/.App"],"names":{},
+            "labels":{"org.mozilla.firefox/.App":"Firefox"},"look":{"homeSize":40,"homeAlign":"left"}}"""
+        controller.newIntent(Intent(Intent.ACTION_VIEW, setupFile(activity, file)))
+        idle()
+        val before = Store(activity)
+        assertEquals("nothing happens without a yes", emptyList<String>(), before.favourites)
+        val list = latest().listView
+        assertEquals(SetupPart.entries.size, list.count)
+        assertEquals(activity.getString(R.string.part_sizes_other), list.getItemAtPosition(SetupPart.SIZES.ordinal))
+        // From a phone to a tablet: everything but the sizes.
+        for (part in SetupPart.entries) assertEquals(part.name, part != SetupPart.SIZES, list.isItemChecked(part.ordinal))
+        latest().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        val after = Store(activity)
+        assertEquals(listOf("org.mozilla.firefox/.App"), after.favourites)
+        assertEquals(Store.DEFAULT_HOME_SIZE, after.homeSize)
+        assertEquals(Store.ALIGN_LEFT, after.homeAlign)
+
+        // Firefox isn't here, so that's said, with the way to get it.
+        val rows = latest().listView.let { l -> (0 until l.count).map { l.getItemAtPosition(it) } }
+        val row = rows.indexOf("Firefox")
+        assertTrue("$rows", row > 0)
+        shadowOf(latest()).clickOnItem(row)
+        idle()
+        clickLabel(activity, R.string.missing_store)
+        idle()
+        assertEquals("market://details?id=org.mozilla.firefox", shadowOf(activity).nextStartedActivity.dataString)
+        activity.showMissingApps()
+        shadowOf(latest()).clickOnItem(row)
+        clickLabel(activity, R.string.missing_forget)
+        idle()
+        assertEquals(emptyList<String>(), Store(activity).favourites)
+    }
+
+    @Test
+    fun anythingElseIsNoSetupFile() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        idle()
+        for (text in listOf("""{"some":"other json"}""", "not even that")) {
+            controller.newIntent(Intent(Intent.ACTION_VIEW, setupFile(controller.get(), text)))
+            idle()
+            assertEquals(controller.get().getString(R.string.import_setup), latest().getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
+        }
+    }
+
+    @Test
+    fun theSetupCanBeSentToAnotherDevice() {
+        val activity = start()
+        Store(activity).addFavourite("p/.A")
+        activity.sendSetup()
+        val chooser = shadowOf(activity).nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        val send = chooser.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
+        val uri = send.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)!!
+        assertEquals("application/json", send.type)
+        assertTrue(send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+
+        val provider = Robolectric.buildContentProvider(SetupFile.Provider::class.java).create(uri.authority).get()
+        provider.query(uri, null, null, null, null)!!.use {
+            it.moveToFirst()
+            assertEquals(SetupFile.NAME, it.getString(0))
+            assertTrue(it.getLong(1) > 100)
+        }
+        val text = android.os.ParcelFileDescriptor.AutoCloseInputStream(provider.openFile(uri, "r")).use(SetupFile::read)
+        Store(activity).requireSetup(org.json.JSONObject(text))
+        for (bad in listOf("rw" to uri, "r" to Uri.parse("content://${uri.authority}/../databases/battery.db"))) {
+            try {
+                provider.openFile(bad.second, bad.first)
+                org.junit.Assert.fail("$bad")
+            } catch (e: java.io.FileNotFoundException) {
+                // as it should be
+            }
+        }
     }
 
     @Test

@@ -542,4 +542,24 @@
     <string name="sleep_many">Ninguém se destaca, são muitos despertares curtos. Estes mantiveram-no acordado durante mais tempo:</string>
     <string name="sleep_nobody">O Android não aponta ninguém em especial. Muitos despertares curtos também se somam.</string>
     <string name="sleep_asking">A perguntar ao ajudante quem foi…</string>
+    <string name="look_wide">Na horizontal: %1$s</string>
+    <string name="wide_beside">relógio ao lado das apps</string>
+    <string name="wide_columns">apps em duas colunas</string>
+    <string name="wide_same">igual à vertical</string>
+    <string name="send_setup">Enviar a configuração para outro dispositivo…</string>
+    <string name="import_what">O que quer trazer?</string>
+    <string name="import_go">Importar</string>
+    <string name="part_apps">Apps do ecrã principal e da barra inferior</string>
+    <string name="part_names">Nomes das apps, ícones e apps ocultas</string>
+    <string name="part_gestures">Gestos</string>
+    <string name="part_look">Cores, formatos, alinhamento</string>
+    <string name="part_sizes">Tamanhos</string>
+    <string name="part_sizes_other">Tamanhos (escolhidos noutro tipo de ecrã)</string>
+    <string name="part_rest">Teclado, faixa A–Z, notificações</string>
+    <string name="missing_item">Não instaladas aqui: %1$s</string>
+    <string name="missing_title">Não instaladas aqui</string>
+    <string name="missing_text">Estas apps têm um lugar na sua configuração e aparecem lá assim que forem instaladas. Toque numa para a obter.</string>
+    <string name="missing_store">Procurar na loja de apps</string>
+    <string name="missing_disabled">Está aqui, mas desativada: abrir informações da app</string>
+    <string name="missing_forget">Retirar da configuração</string>
 </resources>

@@ -12,6 +12,7 @@ import argparse
 import base64
 import http.server
 import io
+import json
 import os
 import re
 import sqlite3
@@ -35,7 +36,7 @@ args = argparse.ArgumentParser()
 args.add_argument("apk")
 args.add_argument("--shizuku")
 args.add_argument("--out", default="device-test")
-args.add_argument("--only", default="", help="just these parts: screen, cost, live, battery, sleep, manage, shizuku (separated by commas)")
+args.add_argument("--only", default="", help="just these parts: screen, cost, live, battery, sleep, manage, shizuku, tablet (separated by commas)")
 args.add_argument("--log-pictures", action="store_true", help="print the screenshots into the log (base64)")
 args = args.parse_args()
 os.makedirs(args.out, exist_ok=True)
@@ -194,7 +195,8 @@ def picture(name, top=None):
     if args.log_pictures:
         from PIL import Image
         im = Image.open(io.BytesIO(png)).convert("RGB")
-        im = im.crop((0, 0, im.width, top)) if top else im.resize((540, im.height * 540 // im.width))
+        wide = 540 if im.height > im.width else 1000
+        im = im.crop((0, 0, im.width, top)) if top else im.resize((wide, im.height * wide // im.width))
         b = io.BytesIO()
         im.save(b, "JPEG", quality=72)
         text = base64.b64encode(b.getvalue()).decode()
@@ -1235,6 +1237,123 @@ if want("shizuku"):
         time.sleep(5)
         adb("wait-for-device", timeout=60)
         print(sh(COMMAND, timeout=90))
+
+if want("tablet"):
+    print("== a tablet gets the setup of a phone")
+    sh("settings put system accelerometer_rotation 0; settings put system user_rotation 0")
+    sh("wm size 1200x1920; wm density 240")
+    time.sleep(8)
+    home()
+    here = [line.strip() for line in sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER").splitlines()
+            if "/" in line and PKG not in line]
+    here = list(dict.fromkeys(here))[:12]
+    missing = {"org.mozilla.firefox/.App": "Firefox", "com.fsck.k9/.activity.MessageList": "K-9 Mail"}
+    setup = {
+        "format": "fingertip-launcher", "version": 1, "screen": 411, "favourites": here[:5] + list(missing) + here[5:],
+        "names": {here[0]: "My own name"}, "labels": missing, "look": {"homeSize": 40},
+    }
+    with open(f"{args.out}/setup.json", "w") as f:
+        json.dump(setup, f)
+    adb("push", f"{args.out}/setup.json", "/sdcard/Download/fingertip-launcher-setup.json")
+    sh("content call --uri content://media --method scan_volume --arg external_primary")
+    # The way it goes after a transfer: the file is in the downloads, and you tap it there.
+    sh("am start -a android.intent.action.VIEW_DOWNLOADS")
+    time.sleep(4)
+    picture("80-downloads")
+    ok("a tap on the file gets to the launcher", tap("fingertip-launcher-setup.json", exact=False) and bool(shows("What should come over?")))
+    picture("81-what")
+    ok("it knows that the sizes are a phone's", bool(shows("Sizes (chosen on a different")))
+    tap("Import")
+    ok("it says which apps aren't here", bool(shows("Firefox")) and bool(shows("K-9 Mail", 3)))
+    picture("82-missing")
+    sh("input keyevent BACK")
+    time.sleep(1)
+    sh("input keyevent BACK")
+    home()
+
+    def names():
+        """Where the names on the home screen are: {name: (x, y)}."""
+        return {t: (x, y) for t, x, y in screen() if t in labels_here}
+
+    def columns(places):
+        """How many different x there are, give or take a pixel."""
+        xs = sorted(x for x, _ in places.values())
+        return 1 + sum(b - a > 5 for a, b in zip(xs, xs[1:]))
+
+    labels_here = set()
+    seen = [t for t, _, _ in screen()]
+    print("  " + " | ".join(seen))
+    labels_here = {t for t in seen if not re.match(r"[\d:]+$|\w{3}, ", t)}
+    ok("the names are there, yours included", "My own name" in labels_here and len(labels_here) >= min(10, len(here)), str(len(labels_here)))
+    upright = names()
+    picture("83-tablet-upright")
+    ok("upright they're below each other", columns(upright) == 1)
+
+    sh("settings put system user_rotation 1")
+    time.sleep(4)
+    ok("the home screen turns with the tablet", "1920" in sh("dumpsys window displays | grep -m1 -o 'cur=[0-9x]*'"), sh("dumpsys window displays | grep -m1 'cur='").strip()[:160])
+    beside = names()
+    picture("84-tablet-beside")
+    ok("on its side they're all there", len(beside) == len(upright), f"{len(beside)} of {len(upright)}")
+    ok("and beside the clock", bool(beside) and all(x > 960 for x, _ in beside.values()), str(beside))
+
+    def menu(*path):
+        """Long-press an empty spot, then these rows."""
+        home()
+        sh("input swipe 200 950 200 950 900")
+        time.sleep(1)
+        return all(tap(row, exact=False) for row in path)
+
+    menu("Launcher settings", "Appearance")
+    picture("85-tablet-appearance")
+    ok("the other way is one tap away", tap("In landscape: clock beside", exact=False) and bool(shows("In landscape: apps in two columns")))
+    home()
+    two = names()
+    picture("86-tablet-columns")
+    ok("two columns", columns(two) == 2 and len(two) == len(upright), str(two))
+    menu("Launcher settings", "Appearance", "In landscape: apps in two")
+    ok("or as when it's upright", bool(shows("In landscape: same as upright")))
+    home()
+    picture("87-tablet-same")
+    ok("without losing any", len(names()) == len(upright))
+    menu("Launcher settings", "Appearance", "In landscape: same as")
+    menu("Launcher settings")
+    sh("input swipe 960 800 960 250 400")
+    time.sleep(1)
+    picture("88-tablet-settings")
+    ok("the missing ones can be found again", bool(shows("Not installed here: 2")))
+    tap("Send setup to another", exact=False)
+    time.sleep(4)
+    ok("sending opens Android's share sheet", PKG not in front(), front())
+    print("  " + " | ".join(t for t, _, _ in screen())[:500])
+    picture("89-tablet-share")
+    sh("input keyevent BACK")
+
+    print("== the other pages on a wide screen")
+    menu("Battery")
+    time.sleep(3)
+    picture("90-tablet-battery")
+    before = [t for t, _, _ in screen()]
+    sh("input swipe 40 1000 40 300 400")  # a thumb at the edge, beside the page
+    time.sleep(1.5)
+    after = [t for t, _, _ in screen()]
+    ok("a thumb at the edge scrolls them", before != after or len(before) < 12, " | ".join(after)[:200])
+    menu("What's running")
+    time.sleep(6)
+    picture("91-tablet-monitor")
+    home()
+    sh("input swipe 960 900 960 300 200")
+    time.sleep(3)
+    picture("92-tablet-list")
+    home()
+
+    print("== and a phone again")
+    sh("wm size reset; wm density reset; settings put system user_rotation 0")
+    time.sleep(8)
+    home()
+    phone = names()
+    picture("93-phone")
+    ok("the same names on a phone", len(phone) == len(upright), f"{len(phone)} of {len(upright)}")
 
 print("== the launcher is uninstalled")
 adb("uninstall", PKG)

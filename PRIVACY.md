@@ -14,7 +14,9 @@ What stays on your phone, inside the launcher's own storage:
   the record (at the bottom of the battery screen)
 
 Export writes your setup to a file you choose, "Save as CSV" does the same with the battery record, and
-"Save to Pictures" puts wallpapers into your Pictures folder. Nothing else leaves the launcher. Uninstalling it removes everything above.
+"Save to Pictures" puts wallpapers into your Pictures folder. "Send setup to another device" hands your setup
+(which apps are on your home screen is in there too) to the app you pick in the share sheet and from there on it's
+that app's business. Nothing else leaves the launcher. Uninstalling it removes everything above.
 
 "What's running" can use a helper, but only if you start it yourself (from a computer with adb, or
 through Shizuku). It runs with adb's rights, sees which apps and services are running and how much

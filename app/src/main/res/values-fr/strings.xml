@@ -542,4 +542,24 @@
     <string name="sleep_many">Personne ne se démarque, ce sont beaucoup de petits réveils. Voici qui l\'a tenu éveillé le plus longtemps :</string>
     <string name="sleep_nobody">Android ne nomme personne en particulier. Beaucoup de petits réveils finissent aussi par compter.</string>
     <string name="sleep_asking">Je demande à l\'assistant qui c\'était…</string>
+    <string name="look_wide">En mode paysage : %1$s</string>
+    <string name="wide_beside">horloge à côté des applis</string>
+    <string name="wide_columns">applis sur deux colonnes</string>
+    <string name="wide_same">comme en mode portrait</string>
+    <string name="send_setup">Envoyer la configuration vers un autre appareil…</string>
+    <string name="import_what">Que faut-il reprendre ?</string>
+    <string name="import_go">Importer</string>
+    <string name="part_apps">Applis de l\'écran d\'accueil et de la barre du bas</string>
+    <string name="part_names">Noms des applis, icônes et applis masquées</string>
+    <string name="part_gestures">Gestes</string>
+    <string name="part_look">Couleurs, formats, alignement</string>
+    <string name="part_sizes">Tailles</string>
+    <string name="part_sizes_other">Tailles (choisies sur un autre type d\'écran)</string>
+    <string name="part_rest">Clavier, bande A–Z, notifications</string>
+    <string name="missing_item">Non installées ici : %1$s</string>
+    <string name="missing_title">Non installées ici</string>
+    <string name="missing_text">Ces applis ont leur place dans votre configuration et y apparaîtront dès qu\'elles seront installées. Touchez-en une pour l\'obtenir.</string>
+    <string name="missing_store">La chercher dans le magasin d\'applis</string>
+    <string name="missing_disabled">Présente mais désactivée : ouvrir Infos sur l\'appli</string>
+    <string name="missing_forget">La retirer de la configuration</string>
 </resources>

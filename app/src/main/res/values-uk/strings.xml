@@ -542,4 +542,24 @@
     <string name="sleep_many">Ніхто не виділяється, це багато коротких пробуджень. Найдовше не давали спати:</string>
     <string name="sleep_nobody">Android не називає нікого конкретно. Багато коротких пробуджень теж додаються.</string>
     <string name="sleep_asking">Питаю помічника, хто це був…</string>
+    <string name="look_wide">У горизонтальному положенні: %1$s</string>
+    <string name="wide_beside">годинник поруч із застосунками</string>
+    <string name="wide_columns">застосунки у два стовпці</string>
+    <string name="wide_same">так само, як у вертикальному</string>
+    <string name="send_setup">Надіслати налаштування на інший пристрій…</string>
+    <string name="import_what">Що перенести?</string>
+    <string name="import_go">Імпортувати</string>
+    <string name="part_apps">Застосунки на головному екрані й на нижній панелі</string>
+    <string name="part_names">Назви застосунків, значки й приховані застосунки</string>
+    <string name="part_gestures">Жести</string>
+    <string name="part_look">Кольори, формати, вирівнювання</string>
+    <string name="part_sizes">Розміри</string>
+    <string name="part_sizes_other">Розміри (підібрані на іншому екрані)</string>
+    <string name="part_rest">Клавіатура, смуга A–Z, сповіщення</string>
+    <string name="missing_item">Не встановлено тут: %1$s</string>
+    <string name="missing_title">Не встановлено тут</string>
+    <string name="missing_text">Ці застосунки мають місце у ваших налаштуваннях і з\'являться там, щойно ви їх установите. Торкніться одного, щоб завантажити.</string>
+    <string name="missing_store">Пошукати в магазині застосунків</string>
+    <string name="missing_disabled">Він тут, але вимкнений: відкрити відомості про застосунок</string>
+    <string name="missing_forget">Прибрати з налаштувань</string>
 </resources>

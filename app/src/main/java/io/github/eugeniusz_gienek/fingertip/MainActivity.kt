@@ -14,9 +14,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
@@ -143,7 +145,12 @@ class MainActivity : Activity() {
     private lateinit var clock: TextClock
     private lateinit var date: TextClock
     internal lateinit var alarm: TextView
-    private lateinit var favList: LinearLayout
+
+    /** Clock and apps: one above the other, or side by side on a wide screen. */
+    private lateinit var middle: LinearLayout
+    private lateinit var clockPart: LinearLayout
+    private lateinit var favArea: FrameLayout
+    private lateinit var favList: AppColumns
     private lateinit var emptyHint: TextView
     private lateinit var dockBar: LinearLayout
     private lateinit var drawer: LinearLayout
@@ -249,6 +256,8 @@ class MainActivity : Activity() {
         when (intent?.action) {
             ACTION_MONITOR -> mainHandler.post { if (!isDestroyed) showMonitor() }
             ACTION_BATTERY -> mainHandler.post { if (!isDestroyed) showBattery() }
+            // Only when it's tapped, not again whenever Android starts the launcher anew.
+            Intent.ACTION_VIEW -> if (savedInstanceState == null) mainHandler.post { if (!isDestroyed) opened(intent) }
         }
     }
 
@@ -269,6 +278,7 @@ class MainActivity : Activity() {
         if (drawerOpen) closeDrawer(animate = !toMonitor && !toBattery)
         if (toMonitor) showMonitor()
         if (toBattery) showBattery()
+        if (intent.action == Intent.ACTION_VIEW) opened(intent)
     }
 
     override fun onResume() {
@@ -335,7 +345,6 @@ class MainActivity : Activity() {
 
         home = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
             setOnLongClickListener { showHomeMenu(); true }
         }
 
@@ -363,10 +372,7 @@ class MainActivity : Activity() {
             setOnClickListener { perform(LauncherAction.ALARMS) }
         }
 
-        favList = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
+        favList = AppColumns(this)
         emptyHint = TextView(this).apply {
             text = getString(R.string.home_empty_hint)
             styleText(this, 16f, fontRegular)
@@ -374,7 +380,7 @@ class MainActivity : Activity() {
             alpha = 0.7f
             visibility = View.GONE
         }
-        val favArea = FrameLayout(this).apply {
+        favArea = FrameLayout(this).apply {
             addView(favList, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
             addView(emptyHint, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
         }
@@ -386,10 +392,17 @@ class MainActivity : Activity() {
             visibility = View.GONE
         }
 
-        home.addView(clock, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = dp(40) })
-        home.addView(date, LinearLayout.LayoutParams(WRAP, WRAP))
-        home.addView(alarm, LinearLayout.LayoutParams(WRAP, WRAP))
-        home.addView(favArea, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        clockPart = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            for (v in listOf(clock, date, alarm)) addView(v, LinearLayout.LayoutParams(WRAP, WRAP))
+        }
+        middle = LinearLayout(this).apply {
+            // The clock and its text sizes have nothing to line up with.
+            isBaselineAligned = false
+            addView(clockPart)
+            addView(favArea)
+        }
+        home.addView(middle, LinearLayout.LayoutParams(MATCH, 0, 1f))
         home.addView(dockBar, LinearLayout.LayoutParams(MATCH, WRAP))
 
         drawer = LinearLayout(this).apply {
@@ -495,6 +508,33 @@ class MainActivity : Activity() {
             WindowInsets.CONSUMED
         }
         return root
+    }
+
+    /** Wider than high: a tablet or an unfolded phone on its side, or a window like that. */
+    private fun isWide(): Boolean = resources.configuration.run { screenWidthDp > screenHeightDp }
+
+    private fun isTablet(): Boolean = resources.configuration.smallestScreenWidthDp >= TABLET_DP
+
+    /** Puts the clock above the apps or beside them, whatever suits the screen as it's held now. */
+    private fun arrange() {
+        // Like any home screen, it stays upright on a phone. A tablet has no right way up.
+        val turning = if (isTablet()) ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED else ActivityInfo.SCREEN_ORIENTATION_NOSENSOR
+        if (requestedOrientation != turning) requestedOrientation = turning
+        val beside = isWide() && store.wideLayout == Store.WIDE_BESIDE
+        middle.orientation = if (beside) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        clockPart.layoutParams = if (beside) {
+            LinearLayout.LayoutParams(0, MATCH, 1f)
+        } else {
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(if (isWide()) 16 else 40) }
+        }
+        favArea.layoutParams = if (beside) LinearLayout.LayoutParams(0, MATCH, 1f) else LinearLayout.LayoutParams(MATCH, 0, 1f)
+        favList.atLeast = if (isWide() && store.wideLayout == Store.WIDE_COLUMNS) 2 else 1
+        clockPart.gravity = homeGravity() or if (beside) Gravity.CENTER_VERTICAL else Gravity.TOP
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        arrange()
     }
 
     /** The bottom bar sits low; without it the home list keeps some distance from the edge. */
@@ -677,11 +717,14 @@ class MainActivity : Activity() {
     private fun displayLabel(app: AppEntry): String = store.names[app.key] ?: app.originalLabel
 
     private fun onAppsChanged() {
+        learnLabels()
         rebuildIndex()
         applyFilter()
         renderHome()
         renderDock()
     }
+
+    private fun learnLabels() = store.learnLabels(repo.apps.associate { it.key to it.originalLabel })
 
     private fun rebuildIndex() {
         val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
@@ -716,7 +759,7 @@ class MainActivity : Activity() {
         val byKey = entriesByKey()
         val favs = store.favourites.mapNotNull { byKey[it] }
         favList.removeAllViews()
-        for (app in favs) favList.addView(makeFavView(app), LinearLayout.LayoutParams(WRAP, WRAP))
+        for (app in favs) favList.addView(makeFavView(app))
         val dockEmpty = !store.dockOn || store.dock.isEmpty()
         emptyHint.visibility = if (repo.loaded && favs.isEmpty() && dockEmpty) View.VISIBLE else View.GONE
     }
@@ -1252,11 +1295,19 @@ class MainActivity : Activity() {
         },
     )
 
+    private fun wideName(): String = getString(
+        when (store.wideLayout) {
+            Store.WIDE_COLUMNS -> R.string.wide_columns
+            Store.WIDE_SAME -> R.string.wide_same
+            else -> R.string.wide_beside
+        },
+    )
+
     /** Clock, date, next alarm and the home list: centred, or along the left or right edge. */
     private fun applyAlignment() {
         val h = homeGravity()
-        home.gravity = h
-        favList.gravity = h or Gravity.CENTER_VERTICAL
+        arrange()
+        favList.alignment = h
         favList.layoutParams = (favList.layoutParams as FrameLayout.LayoutParams).apply { gravity = h or Gravity.CENTER_VERTICAL }
         for (tv in listOf(clock, date, alarm)) tv.gravity = h or Gravity.CENTER_VERTICAL
         for (i in 0 until favList.childCount) (favList.getChildAt(i) as? TextView)?.gravity = h or Gravity.CENTER_VERTICAL
@@ -1434,7 +1485,7 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- menus
 
     /** A list menu. With [back], a "← Back" item comes first and the back gesture goes there too. */
-    private fun showMenu(title: String, items: List<MenuItem>, back: (() -> Unit)? = null) {
+    private fun showMenu(title: String, items: List<MenuItem>, back: (() -> Unit)? = null, note: String? = null) {
         dialog?.dismiss()
         val iconic = items.any { it.icon != null || it.glyph != 0 }
         val backItem = when {
@@ -1468,11 +1519,24 @@ class MainActivity : Activity() {
                     return tv
                 }
             }
-            builder.setAdapter(adapter) { _, which -> all[which].action() }
+            // The note above the rows is counted as one of them.
+            builder.setAdapter(adapter) { _, which -> all.getOrNull(if (note == null) which else which - 1)?.action?.invoke() }
         } else {
             builder.setItems(all.map { it.label as CharSequence }.toTypedArray()) { _, which -> all[which].action() }
         }
-        val d = builder.show()
+        val d = builder.create()
+        if (note != null && iconic) {
+            // Above the rows and scrolling along with them; a dialog has room for a message or a list, not for both.
+            d.listView.addHeaderView(
+                TextView(builder.context).apply {
+                    setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Small)
+                    setPadding(dp(24), dp(4), dp(24), dp(12))
+                    text = note
+                },
+                note, false,
+            )
+        }
+        d.show()
         backGoesTo(d, back)
         dialog = d
     }
@@ -1732,6 +1796,10 @@ class MainActivity : Activity() {
                 MenuItem(getString(R.string.setting_hidden, visibleKeys(store.hidden).size.toString()), glyph = R.drawable.ms_visibility_off) { showHiddenApps() },
                 MenuItem(getString(R.string.export_setup), glyph = R.drawable.ms_file_export) { pickExport() },
                 MenuItem(getString(R.string.import_setup), glyph = R.drawable.ms_file_open) { pickImport() },
+                MenuItem(getString(R.string.send_setup), glyph = R.drawable.ms_devices) { sendSetup() },
+                missingApps().size.let { n ->
+                    if (n == 0) null else MenuItem(getString(R.string.missing_item, n.toString()), glyph = R.drawable.ms_download) { showMissingApps() }
+                },
                 MenuItem(getString(R.string.language), glyph = R.drawable.ms_translate) {
                     // Android 13+: every app can have its own language (Settings → Apps → Language)
                     startSafely(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", packageName, null)))
@@ -2051,7 +2119,7 @@ class MainActivity : Activity() {
         val position = getString(if (store.iconRight) R.string.position_right else R.string.position_left)
         showMenu(
             getString(R.string.appearance_title),
-            listOf(
+            listOfNotNull(
                 MenuItem(getString(R.string.look_text_size), glyph = R.drawable.ms_format_size) { showTextSize() },
                 MenuItem(getString(R.string.look_text_colour, colourName(store.textColor, R.string.colour_auto)), glyph = R.drawable.ms_format_color_text) {
                     showColourChoice(forText = true)
@@ -2070,6 +2138,13 @@ class MainActivity : Activity() {
                     val all = Store.ALIGNMENTS
                     store.homeAlign = all[(all.indexOf(store.homeAlign) + 1) % all.size]
                     applyAlignment()
+                    showAppearance()
+                },
+                // A phone's home screen is always upright, so there it would do nothing.
+                if (!isTablet() && !isWide()) null else MenuItem(getString(R.string.look_wide, wideName()), glyph = R.drawable.ms_splitscreen_right) {
+                    val all = Store.WIDE_LAYOUTS
+                    store.wideLayout = all[(all.indexOf(store.wideLayout) + 1) % all.size]
+                    arrange()
                     showAppearance()
                 },
                 MenuItem(getString(R.string.look_icons_home, onOff(store.iconsHome)), glyph = R.drawable.ms_home) {
@@ -3344,6 +3419,20 @@ class MainActivity : Activity() {
         REQ_IMPORT,
     )
 
+    private fun setupJson(): String {
+        learnLabels()
+        return store.toJson(repo.apps.map { it.key }, resources.configuration.smallestScreenWidthDp).toString(2)
+    }
+
+    /** Through Android's share sheet: Quick Share, Bluetooth, a cloud folder, a messenger... The launcher itself stays offline. */
+    internal fun sendSetup() {
+        try {
+            startActivity(SetupFile.share(this, setupJson(), getString(R.string.send_setup)))
+        } catch (e: Exception) {
+            problem(getString(R.string.export_failed), R.string.export_setup, ::pickExport)
+        }
+    }
+
     private fun exportTo(uri: Uri) {
         val ok = try {
             val out = try {
@@ -3351,8 +3440,7 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 contentResolver.openOutputStream(uri)
             }
-            val json = store.toJson(repo.apps.map { it.key })
-            out!!.use { it.write(json.toString(2).toByteArray(Charsets.UTF_8)) }
+            out!!.use { it.write(setupJson().toByteArray(Charsets.UTF_8)) }
             true
         } catch (e: Exception) {
             false
@@ -3360,16 +3448,126 @@ class MainActivity : Activity() {
         if (ok) toast(getString(R.string.export_done)) else problem(getString(R.string.export_failed), R.string.export_setup, ::pickExport)
     }
 
+    /** A setup file was tapped somewhere: in the message that it arrived, in the downloads... */
+    private fun opened(intent: Intent) {
+        intent.data?.let(::importFrom)
+    }
+
     private fun importFrom(uri: Uri) {
         try {
-            val text = contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
-            store.loadJson(JSONObject(text))
-            icons.clear()
-            refreshAll()
-            repo.reload()
-            toast(getString(R.string.import_done))
+            val json = JSONObject(contentResolver.openInputStream(uri)!!.use(SetupFile::read))
+            store.requireSetup(json)
+            showImportChoice(json)
         } catch (e: Exception) {
-            problem(getString(R.string.import_failed, e.message ?: ""), R.string.import_setup, ::pickImport)
+            importFailed(e)
+        }
+    }
+
+    private fun importFailed(e: Exception) =
+        problem(getString(R.string.import_failed, e.message ?: ""), R.string.import_setup, ::pickImport)
+
+    /** What to take over: the other device may be a tablet, or just used for something else. */
+    internal fun showImportChoice(json: JSONObject) {
+        dialog?.dismiss()
+        val screen = json.optInt("screen")
+        // Sizes for a phone look lost on a tablet, so those stay unless you want them.
+        val other = screen > 0 && (screen >= TABLET_DP) != isTablet()
+        val parts = SetupPart.entries
+        val labels = parts.map {
+            getString(
+                when (it) {
+                    SetupPart.APPS -> R.string.part_apps
+                    SetupPart.NAMES -> R.string.part_names
+                    SetupPart.GESTURES -> R.string.part_gestures
+                    SetupPart.LOOK -> R.string.part_look
+                    SetupPart.SIZES -> if (other) R.string.part_sizes_other else R.string.part_sizes
+                    SetupPart.REST -> R.string.part_rest
+                },
+            )
+        }
+        val chosen = BooleanArray(parts.size) { !(other && parts[it] == SetupPart.SIZES) }
+        val d = AlertDialog.Builder(this, DIALOG_THEME)
+            .setTitle(R.string.import_what)
+            .setMultiChoiceItems(labels.toTypedArray<CharSequence>(), chosen) { shown, which, on ->
+                chosen[which] = on
+                (shown as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = chosen.any { it }
+            }
+            .setPositiveButton(R.string.import_go) { _, _ -> import(json, parts.filterIndexed { i, _ -> chosen[i] }.toSet()) }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+        dialog = d
+    }
+
+    private fun import(json: JSONObject, parts: Set<SetupPart>) {
+        try {
+            store.loadJson(json, parts)
+        } catch (e: Exception) {
+            importFailed(e)
+            return
+        }
+        icons.clear()
+        refreshAll()
+        updateNextAlarm()
+        repo.reload()
+        toast(getString(R.string.import_done))
+        if (SetupPart.APPS in parts && missingApps().isNotEmpty()) showMissingApps()
+    }
+
+    // ---------------------------------------------------------------- apps with a place here that aren't installed
+
+    private fun missingApps(): List<String> {
+        if (!repo.loaded) return emptyList()
+        val present = entriesByKey().keys
+        val packages = repo.apps.mapTo(HashSet()) { it.component.packageName }
+        return store.placedKeys().filter { it !in present && Store.packageOf(it) !in packages }.sortedBy { store.labelOf(it).lowercase() }
+    }
+
+    /** They keep their places, so installing them is all that's left to do. */
+    internal fun showMissingApps() {
+        val missing = missingApps()
+        if (missing.isEmpty()) {
+            showLauncherSettings()
+            return
+        }
+        showMenu(
+            getString(R.string.missing_title),
+            missing.map { key -> MenuItem(store.labelOf(key), glyph = R.drawable.ms_download) { showMissingApp(key) } },
+            back = ::showLauncherSettings,
+            note = getString(R.string.missing_text),
+        )
+    }
+
+    private fun showMissingApp(key: String) {
+        val name = Store.packageOf(key) ?: return
+        val disabled = try {
+            !packageManager.getApplicationInfo(name, PackageManager.ApplicationInfoFlags.of(0)).enabled
+        } catch (e: PackageManager.NameNotFoundException) {
+            false
+        }
+        showMenu(
+            store.labelOf(key),
+            listOf(
+                if (disabled) {
+                    MenuItem(getString(R.string.missing_disabled), glyph = R.drawable.ms_info) { openAppInfo(name, Process.myUid()) }
+                } else {
+                    MenuItem(getString(R.string.missing_store), glyph = R.drawable.ms_open_in_new) { openStore(name) }
+                },
+                MenuItem(getString(R.string.missing_forget), glyph = R.drawable.ms_delete) {
+                    store.forget(key)
+                    showMissingApps()
+                },
+            ),
+            back = ::showMissingApps,
+        )
+    }
+
+    /** F-Droid, Google Play and the like all answer to "market:". Without any of them there's still the web. */
+    private fun openStore(packageName: String) {
+        val store = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(store)
+        } catch (e: RuntimeException) {
+            startSafely(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$packageName")))
         }
     }
 
@@ -3412,6 +3610,9 @@ class MainActivity : Activity() {
         const val REQ_PERM_PHOTOS = 6
         const val REQ_PERM_NOTIFY = 7
         const val REQ_RECORD = 8
+
+        /** From here on (the shorter side) Android calls it a tablet, or a phone unfolded. */
+        const val TABLET_DP = 600
         const val STRIP_WIDTH_DP = 28
         const val DOCK_PAD_DP = 10
         const val MIN_APPS_FOR_STRIP = 15

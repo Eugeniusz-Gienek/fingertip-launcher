@@ -543,4 +543,24 @@
     <string name="sleep_many">Nobody stands out, it\'s lots of short wake-ups. These kept it awake the longest:</string>
     <string name="sleep_nobody">Android doesn\'t name anyone in particular. Lots of short wake-ups add up, too.</string>
     <string name="sleep_asking">Asking the helper who it was…</string>
+    <string name="look_wide">In landscape: %1$s</string>
+    <string name="wide_beside">clock beside the apps</string>
+    <string name="wide_columns">apps in two columns</string>
+    <string name="wide_same">same as upright</string>
+    <string name="send_setup">Send setup to another device…</string>
+    <string name="import_what">What should come over?</string>
+    <string name="import_go">Import</string>
+    <string name="part_apps">Apps on the home screen and in the bottom bar</string>
+    <string name="part_names">App names, icons and hidden apps</string>
+    <string name="part_gestures">Gestures</string>
+    <string name="part_look">Colours, formats, alignment</string>
+    <string name="part_sizes">Sizes</string>
+    <string name="part_sizes_other">Sizes (chosen on a different kind of screen)</string>
+    <string name="part_rest">Keyboard, A–Z strip, notifications</string>
+    <string name="missing_item">Not installed here: %1$s</string>
+    <string name="missing_title">Not installed here</string>
+    <string name="missing_text">These have a place in your setup and show up there as soon as they\'re installed. Tap one to get it.</string>
+    <string name="missing_store">Look for it in the app store</string>
+    <string name="missing_disabled">It\'s here but disabled: open App info</string>
+    <string name="missing_forget">Take it out of the setup</string>
 </resources>

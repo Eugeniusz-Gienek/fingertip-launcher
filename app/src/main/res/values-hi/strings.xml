@@ -542,4 +542,24 @@
     <string name="sleep_many">कोई एक अलग नहीं दिखता, बहुत सारे छोटे-छोटे जागने हैं। सबसे देर तक इन्होंने जगाए रखा:</string>
     <string name="sleep_nobody">Android किसी एक का नाम नहीं बताता। छोटे-छोटे जागने भी जुड़कर बड़े हो जाते हैं।</string>
     <string name="sleep_asking">हेल्पर से पूछ रहे हैं कि वह कौन था…</string>
+    <string name="look_wide">लैंडस्केप में: %1$s</string>
+    <string name="wide_beside">ऐप्स के बगल में घड़ी</string>
+    <string name="wide_columns">ऐप्स दो कॉलम में</string>
+    <string name="wide_same">पोर्ट्रेट जैसा ही</string>
+    <string name="send_setup">सेटअप दूसरे डिवाइस पर भेजें…</string>
+    <string name="import_what">क्या-क्या लाना है?</string>
+    <string name="import_go">इंपोर्ट करें</string>
+    <string name="part_apps">होम स्क्रीन और नीचे वाले बार के ऐप्स</string>
+    <string name="part_names">ऐप के नाम, आइकॉन और छिपे हुए ऐप्स</string>
+    <string name="part_gestures">जेस्चर</string>
+    <string name="part_look">रंग, फ़ॉर्मैट, अलाइनमेंट</string>
+    <string name="part_sizes">साइज़</string>
+    <string name="part_sizes_other">साइज़ (किसी दूसरी तरह की स्क्रीन पर चुने गए)</string>
+    <string name="part_rest">कीबोर्ड, A–Z पट्टी, सूचनाएं</string>
+    <string name="missing_item">यहां इंस्टॉल नहीं हैं: %1$s</string>
+    <string name="missing_title">यहां इंस्टॉल नहीं हैं</string>
+    <string name="missing_text">आपके सेटअप में इन ऐप्स की जगह है और इंस्टॉल होते ही ये वहां दिखेंगे। पाने के लिए किसी एक पर टैप करें।</string>
+    <string name="missing_store">ऐप स्टोर में खोजें</string>
+    <string name="missing_disabled">यहां है, लेकिन बंद है: ऐप की जानकारी खोलें</string>
+    <string name="missing_forget">सेटअप से हटाएं</string>
 </resources>

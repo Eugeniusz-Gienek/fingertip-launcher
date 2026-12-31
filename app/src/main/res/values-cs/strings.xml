@@ -542,4 +542,24 @@
     <string name="sleep_many">Nikdo nevyčnívá, je to spousta krátkých probuzení. Nejdéle ho budili:</string>
     <string name="sleep_nobody">Android nikoho konkrétního nejmenuje. Spousta krátkých probuzení se taky nasčítá.</string>
     <string name="sleep_asking">Ptám se pomocníka, kdo to byl…</string>
+    <string name="look_wide">Na šířku: %1$s</string>
+    <string name="wide_beside">hodiny vedle aplikací</string>
+    <string name="wide_columns">aplikace ve dvou sloupcích</string>
+    <string name="wide_same">stejně jako na výšku</string>
+    <string name="send_setup">Poslat nastavení na jiné zařízení…</string>
+    <string name="import_what">Co se má převzít?</string>
+    <string name="import_go">Importovat</string>
+    <string name="part_apps">Aplikace na ploše a na spodní liště</string>
+    <string name="part_names">Názvy aplikací, ikony a skryté aplikace</string>
+    <string name="part_gestures">Gesta</string>
+    <string name="part_look">Barvy, formáty, zarovnání</string>
+    <string name="part_sizes">Velikosti</string>
+    <string name="part_sizes_other">Velikosti (zvolené na jiné obrazovce)</string>
+    <string name="part_rest">Klávesnice, pruh A–Z, oznámení</string>
+    <string name="missing_item">Tady nenainstalované: %1$s</string>
+    <string name="missing_title">Tady nenainstalované</string>
+    <string name="missing_text">Tyto aplikace mají ve vašem nastavení své místo a objeví se tam, jakmile je nainstalujete. Klepnutím jednu stáhnete.</string>
+    <string name="missing_store">Najít v obchodu s aplikacemi</string>
+    <string name="missing_disabled">Je tady, ale vypnutá: otevřít informace o aplikaci</string>
+    <string name="missing_forget">Odebrat z nastavení</string>
 </resources>

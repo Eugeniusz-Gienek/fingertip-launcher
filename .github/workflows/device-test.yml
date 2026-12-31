@@ -7,6 +7,7 @@ on:
     branches: [ main ]
     paths: &paths
       - app/src/main/AndroidManifest.xml
+      - app/src/main/java/io/github/eugeniusz_gienek/fingertip/*.kt
       - app/src/main/java/io/github/eugeniusz_gienek/fingertip/monitor/**
       - app/src/main/java/io/github/eugeniusz_gienek/fingertip/battery/**
       - app/src/main/java/io/github/eugeniusz_gienek/fingertip/manage/**
@@ -22,7 +23,7 @@ on:
         description: Android versions (API levels), as a JSON list
         default: '[ 33, 35, 36 ]'
       only:
-        description: Just these parts of the test (screen, cost, live, battery, sleep, manage, shizuku), all if empty
+        description: Just these parts of the test (screen, cost, live, battery, sleep, manage, shizuku, tablet), all if empty
         default: ''
 
 permissions:
@@ -35,7 +36,7 @@ concurrency:
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:

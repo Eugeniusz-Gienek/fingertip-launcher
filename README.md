@@ -55,9 +55,26 @@ No ads, no account, no tracking. It doesn't even have the internet permission.
 - "What's running": sort of htop for the phone, see below
 - Battery: its health, what drains it, how it charges, day by day. See below
 - "Manage apps": find the ballast that came with the phone and disable it, several apps at once. See below
-- Export and import of your whole setup, icon pictures included
+- Export and import of your whole setup, icon pictures included. Or send it straight to your other
+  device, see below
+- Tablets too: the home screen turns with the tablet and in landscape the clock moves beside the apps. If you'd
+  rather have the apps in two columns or everything as in portrait, that's in Appearance. When there are more apps
+  than fit below each other (on a phone as well) they get a second column instead of falling off the screen
 - Long-press empty space for everything else. Every menu has Back at the top and the back
   gesture goes one step up
+
+## The same setup on another device
+
+Launcher settings → "Send setup to another device" opens Android's share sheet. Quick Share is the easy one if both
+devices are yours but Bluetooth, a messenger or a cloud folder work too. The launcher only hands over the file, it
+still never goes online itself.
+
+On the other device tap the file (it's in the downloads, or in the notification saying it arrived), or use "Import
+setup". You choose what comes over: the apps, names and icons, gestures, colours, sizes, the rest. Coming from a phone to a
+tablet the sizes are left out unless you tick them. Apps you don't have there yet are listed and one tap looks for them in
+your app store. They keep their place so they show up where they belong as soon as they're installed.
+
+It's a copy and not a sync: what you change later on one device stays there until you send it again.
 
 ## Fingertip Actions (the plugin)
 

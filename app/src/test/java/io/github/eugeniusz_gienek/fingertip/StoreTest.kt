@@ -167,6 +167,69 @@ class StoreTest {
         assertTrue(b.isHidden("p/.B"))
     }
 
+    private fun fresh(): Store {
+        ctx.getSharedPreferences("fingertip", Context.MODE_PRIVATE).edit().clear().commit()
+        return Store(ctx)
+    }
+
+    @Test
+    fun onlyTheChosenPartsComeOver() {
+        val phone = Store(ctx)
+        phone.addFavourite("p/.A")
+        phone.setName("p/.A", "Alpha")
+        phone.gestureLeft = Gesture.ofApp("p/.A")
+        phone.textColor = 0xFF336699.toInt()
+        phone.homeSize = 40f
+        phone.wideLayout = Store.WIDE_SAME
+        phone.quickScroll = false
+        val json = JSONObject(phone.toJson(screen = 411).toString())
+        assertEquals(411, json.getInt("screen"))
+
+        fun check(part: SetupPart?, b: Store) {
+            assertEquals(part == SetupPart.APPS, "p/.A" in b.favourites)
+            assertEquals(part == SetupPart.APPS, "t/.T" !in b.favourites)
+            assertEquals(part == SetupPart.NAMES, b.names["p/.A"] == "Alpha")
+            assertEquals(part == SetupPart.GESTURES, b.gestureLeft == Gesture.ofApp("p/.A"))
+            assertEquals(part == SetupPart.LOOK, b.textColor == 0xFF336699.toInt())
+            assertEquals(part == SetupPart.SIZES, b.homeSize == 40f)
+            assertEquals(part == SetupPart.SIZES, b.wideLayout == Store.WIDE_SAME)
+            assertEquals(part == SetupPart.REST, !b.quickScroll)
+        }
+        for (part in SetupPart.entries) {
+            val tablet = fresh()
+            tablet.addFavourite("t/.T")
+            tablet.loadJson(json, setOf(part))
+            check(part, tablet)
+            check(part, Store(ctx))
+        }
+        val all = fresh()
+        all.loadJson(json)
+        assertEquals("Alpha", all.names["p/.A"])
+        assertEquals(40f, all.homeSize)
+    }
+
+    @Test
+    fun aMissingAppStillHasAName() {
+        val phone = Store(ctx)
+        phone.addFavourite("p/.A")
+        phone.addToDock("q/.B")
+        phone.gestureUp = Gesture.ofApp("r/.C")
+        phone.learnLabels(mapOf("p/.A" to "Alpha", "q/.B" to "Beta", "r/.C" to "Gamma", "x/.X" to "Somewhere else"))
+        phone.learnLabels(emptyMap()) // all of them uninstalled
+        assertEquals("Alpha", phone.labelOf("p/.A"))
+        val json = JSONObject(phone.toJson().toString())
+        assertEquals(3, json.getJSONObject("labels").length())
+
+        val tablet = fresh()
+        tablet.loadJson(json)
+        assertEquals(setOf("p/.A", "q/.B", "r/.C"), tablet.placedKeys())
+        assertEquals("Beta", Store(ctx).labelOf("q/.B"))
+        assertEquals("no.idea", tablet.labelOf("no.idea/.Main"))
+        for (key in tablet.placedKeys()) tablet.forget(key)
+        assertEquals(emptySet<String>(), tablet.placedKeys())
+        assertEquals(Gesture.NONE, tablet.gestureUp)
+    }
+
     @Test
     fun gestureValues() {
         assertEquals(LauncherAction.LOCK, Gesture.actionOf("action:lock"))

@@ -542,4 +542,24 @@
     <string name="sleep_many">目立つものはなく、短いスリープ解除の積み重ねです。長く起こしていた順:</string>
     <string name="sleep_nobody">Android は特定のアプリを挙げていません。短いスリープ解除も積み重なります。</string>
     <string name="sleep_asking">何が原因かヘルパーに確認しています…</string>
+    <string name="look_wide">横向きのとき: %1$s</string>
+    <string name="wide_beside">時計をアプリの横に</string>
+    <string name="wide_columns">アプリを2列に</string>
+    <string name="wide_same">縦向きと同じ</string>
+    <string name="send_setup">設定を別のデバイスに送る…</string>
+    <string name="import_what">何を取り込みますか？</string>
+    <string name="import_go">インポート</string>
+    <string name="part_apps">ホーム画面と下部バーのアプリ</string>
+    <string name="part_names">アプリ名、アイコン、非表示のアプリ</string>
+    <string name="part_gestures">ジェスチャー</string>
+    <string name="part_look">色、表示形式、配置</string>
+    <string name="part_sizes">サイズ</string>
+    <string name="part_sizes_other">サイズ（別の種類の画面で選んだもの）</string>
+    <string name="part_rest">キーボード、A–Zバー、通知</string>
+    <string name="missing_item">ここに未インストール: %1$s</string>
+    <string name="missing_title">ここに未インストール</string>
+    <string name="missing_text">これらのアプリは設定に場所があり、インストールするとすぐにそこに表示されます。タップして入手できます。</string>
+    <string name="missing_store">アプリストアで探す</string>
+    <string name="missing_disabled">インストール済みですが無効です: アプリ情報を開く</string>
+    <string name="missing_forget">設定から外す</string>
 </resources>

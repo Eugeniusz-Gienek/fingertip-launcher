@@ -114,7 +114,7 @@ internal class BatteryScreen(
     fun show() {
         if (isShowing) return
         val d = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar)
-        d.setContentView(build(d))
+        d.setContentView(kit.page(build(d)))
         d.window?.apply {
             setLayout(MATCH_PARENT, MATCH_PARENT)
             setBackgroundDrawable(ColorDrawable(MonitorColors.BACKGROUND))

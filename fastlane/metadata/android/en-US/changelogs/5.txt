@@ -1,0 +1,10 @@
+New: tablets
+- The home screen turns with the tablet. In landscape the clock is beside the apps, or have them in two columns (Appearance)
+- "What's running", Battery and Manage apps are easier to read on a wide screen
+
+New: send your setup to another device
+- Through Quick Share or anything else in the share sheet
+- You choose what to take over
+- Apps missing there are listed, one tap to get them
+
+Also: apps that don't fit below each other get a second column

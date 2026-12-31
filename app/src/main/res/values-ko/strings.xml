@@ -542,4 +542,24 @@
     <string name="sleep_many">눈에 띄는 앱은 없고 짧게 자주 깨어난 것입니다. 가장 오래 깨워 둔 항목:</string>
     <string name="sleep_nobody">Android가 특정 앱을 지목하지 않습니다. 짧게 깨어난 시간도 쌓입니다.</string>
     <string name="sleep_asking">도우미에게 누구였는지 묻는 중…</string>
+    <string name="look_wide">가로 방향일 때: %1$s</string>
+    <string name="wide_beside">앱 옆에 시계</string>
+    <string name="wide_columns">앱을 두 열로</string>
+    <string name="wide_same">세로 방향과 같게</string>
+    <string name="send_setup">설정을 다른 기기로 보내기…</string>
+    <string name="import_what">무엇을 가져올까요?</string>
+    <string name="import_go">가져오기</string>
+    <string name="part_apps">홈 화면과 하단 바의 앱</string>
+    <string name="part_names">앱 이름, 아이콘, 숨긴 앱</string>
+    <string name="part_gestures">제스처</string>
+    <string name="part_look">색상, 형식, 정렬</string>
+    <string name="part_sizes">크기</string>
+    <string name="part_sizes_other">크기(다른 종류의 화면에서 고른 값)</string>
+    <string name="part_rest">키보드, A–Z 바, 알림</string>
+    <string name="missing_item">여기에 설치되지 않음: %1$s</string>
+    <string name="missing_title">여기에 설치되지 않음</string>
+    <string name="missing_text">이 앱들은 설정에 자리가 있으며 설치하면 바로 그 자리에 나타납니다. 하나를 탭하여 받으세요.</string>
+    <string name="missing_store">앱 스토어에서 찾기</string>
+    <string name="missing_disabled">설치되어 있지만 사용 중지됨: 앱 정보 열기</string>
+    <string name="missing_forget">설정에서 빼기</string>
 </resources>

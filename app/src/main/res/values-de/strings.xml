@@ -542,4 +542,24 @@
     <string name="sleep_many">Niemand sticht heraus, es sind viele kurze Weckrufe. Am längsten wach gehalten haben es:</string>
     <string name="sleep_nobody">Android nennt niemanden im Besonderen. Auch viele kurze Weckrufe summieren sich.</string>
     <string name="sleep_asking">Ich frage den Helfer, wer es war…</string>
+    <string name="look_wide">Im Querformat: %1$s</string>
+    <string name="wide_beside">Uhr neben den Apps</string>
+    <string name="wide_columns">Apps in zwei Spalten</string>
+    <string name="wide_same">wie im Hochformat</string>
+    <string name="send_setup">Einrichtung an ein anderes Gerät senden…</string>
+    <string name="import_what">Was soll übernommen werden?</string>
+    <string name="import_go">Importieren</string>
+    <string name="part_apps">Apps auf dem Startbildschirm und in der unteren Leiste</string>
+    <string name="part_names">App-Namen, Symbole und ausgeblendete Apps</string>
+    <string name="part_gestures">Gesten</string>
+    <string name="part_look">Farben, Formate, Ausrichtung</string>
+    <string name="part_sizes">Größen</string>
+    <string name="part_sizes_other">Größen (für einen anderen Bildschirm gewählt)</string>
+    <string name="part_rest">Tastatur, A–Z-Leiste, Benachrichtigungen</string>
+    <string name="missing_item">Hier nicht installiert: %1$s</string>
+    <string name="missing_title">Hier nicht installiert</string>
+    <string name="missing_text">Diese Apps haben einen Platz in deiner Einrichtung und erscheinen dort, sobald sie installiert sind. Tippe eine an, um sie zu holen.</string>
+    <string name="missing_store">Im App-Store danach suchen</string>
+    <string name="missing_disabled">Ist da, aber deaktiviert: App-Info öffnen</string>
+    <string name="missing_forget">Aus der Einrichtung entfernen</string>
 </resources>

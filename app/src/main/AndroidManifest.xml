@@ -70,7 +70,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- A setup file from your other device, tapped in the downloads. It always asks what to take over. -->
+            <intent-filter android:label="@string/import_setup">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/json" />
+            </intent-filter>
         </activity>
+
+        <!-- "Send setup to another device": lends that one file to the app you pick in the share sheet. -->
+        <provider
+            android:name=".SetupFile$Provider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <!-- "What's running" as a notification, kept up to date while the screen is on. -->
         <service

@@ -542,4 +542,24 @@
     <string name="sleep_many">Nikt się nie wyróżnia, to wiele krótkich wybudzeń. Najdłużej nie dawali mu spać:</string>
     <string name="sleep_nobody">Android nie wskazuje nikogo konkretnego. Wiele krótkich wybudzeń też się sumuje.</string>
     <string name="sleep_asking">Pytam pomocnika, kto to był…</string>
+    <string name="look_wide">W poziomie: %1$s</string>
+    <string name="wide_beside">zegar obok aplikacji</string>
+    <string name="wide_columns">aplikacje w dwóch kolumnach</string>
+    <string name="wide_same">tak samo jak w pionie</string>
+    <string name="send_setup">Wyślij ustawienia na inne urządzenie…</string>
+    <string name="import_what">Co przenieść?</string>
+    <string name="import_go">Importuj</string>
+    <string name="part_apps">Aplikacje na ekranie głównym i na dolnym pasku</string>
+    <string name="part_names">Nazwy aplikacji, ikony i ukryte aplikacje</string>
+    <string name="part_gestures">Gesty</string>
+    <string name="part_look">Kolory, formaty, wyrównanie</string>
+    <string name="part_sizes">Rozmiary</string>
+    <string name="part_sizes_other">Rozmiary (dobrane na innym ekranie)</string>
+    <string name="part_rest">Klawiatura, pasek A–Z, powiadomienia</string>
+    <string name="missing_item">Niezainstalowane tutaj: %1$s</string>
+    <string name="missing_title">Niezainstalowane tutaj</string>
+    <string name="missing_text">Te aplikacje mają miejsce w Twoich ustawieniach i pojawią się tam, gdy tylko je zainstalujesz. Dotknij jednej, aby ją pobrać.</string>
+    <string name="missing_store">Poszukaj w sklepie z aplikacjami</string>
+    <string name="missing_disabled">Jest tutaj, ale wyłączona: otwórz informacje o aplikacji</string>
+    <string name="missing_forget">Usuń z ustawień</string>
 </resources>

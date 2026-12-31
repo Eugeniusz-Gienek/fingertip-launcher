@@ -134,7 +134,7 @@ internal class MonitorScreen(
         store.monitorUsed = true
         HeatLog.start(activity)
         val d = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar)
-        d.setContentView(build(d))
+        d.setContentView(kit.page(build(d)))
         d.window?.apply {
             setLayout(MATCH, MATCH)
             setBackgroundDrawable(ColorDrawable(MonitorColors.BACKGROUND))
