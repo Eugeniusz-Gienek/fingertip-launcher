@@ -1,0 +1,4 @@
+Tablets: the app list has columns too, three in landscape and two in portrait. Small or big names mean more or fewer of them
+- The A–Z strip works as before. Apps with the letter you pick light up, so you see at once where they are
+
+Nothing changes on a phone

@@ -1297,6 +1297,10 @@ if want("tablet"):
     ok("on its side they're all there", len(beside) == len(upright), f"{len(beside)} of {len(upright)}")
     ok("and beside the clock", bool(beside) and all(x > 960 for x, _ in beside.values()), str(beside))
 
+    # What the app list calls them: some more than there are on the home screen.
+    apps = labels_here | {"Camera", "Files", "Gmail", "Google", "Play Store", "YouTube", "Safety", "Wallpapers", "TalkBack", "Voice Search", "WebView Browser Tester"}
+    apps -= {"My own name"}
+
     def menu(*path):
         """Long-press an empty spot, then these rows."""
         home()
@@ -1352,7 +1356,38 @@ if want("tablet"):
     sh("input swipe 960 900 960 300 200")
     time.sleep(3)
     picture("92-tablet-list")
+    rows = {}
+    for t, x, y in screen():
+        if t in apps:
+            rows.setdefault(y, []).append((x, t))
+    print("  " + " / ".join(" | ".join(t for _, t in sorted(r)) for _, r in sorted(rows.items())))
+    ok("the app list has three columns", max((len(r) for r in rows.values()), default=0) == 3)
+    in_order = [t for _, r in sorted(rows.items()) for _, t in sorted(r)]
+    ok("read like a book", in_order == sorted(in_order, key=str.lower), str(in_order))
+    sh("input motionevent DOWN 1899 330")  # above the keyboard
+    time.sleep(1.5)
+    picture("94-tablet-letter")
+    sh("input motionevent UP 1899 330")
+    time.sleep(2)
+    picture("95-tablet-after-letter")
+    ok("the letters take over from the keyboard", "mInputShown=true" not in sh("dumpsys input_method | grep -o 'mInputShown=[a-z]*' | head -1"))
+    sh("input text sett")
+    time.sleep(2)
+    ok("searching works as before", tap("Settings") and "com.android.settings" in front(), front())
     home()
+    sh("settings put system user_rotation 0")
+    time.sleep(3)
+    sh("input swipe 600 1400 600 700 200")
+    time.sleep(3)
+    picture("96-tablet-list-upright")
+    by_y = {}
+    for t, x, y in screen():
+        if t in apps:
+            by_y.setdefault(y, []).append(t)
+    ok("two columns when it's upright", max((len(r) for r in by_y.values()), default=0) == 2)
+    home()
+    sh("settings put system user_rotation 1")
+    time.sleep(3)
 
     print("== and a phone again")
     sh("wm size reset; wm density reset; settings put system user_rotation 0")

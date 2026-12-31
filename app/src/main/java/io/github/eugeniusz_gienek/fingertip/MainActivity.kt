@@ -206,6 +206,10 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) = updateNextAlarm()
     }
     private val hideBubble = Runnable { bubble.visibility = View.GONE }
+    private val showAllLetters = Runnable { spotlight(null) }
+
+    /** On a wide screen the app list has several columns; this is the letter just picked on the strip, whose apps stand out. */
+    private var litLetter: String? = null
     private val wallpaperColorsChanged = WallpaperManager.OnColorsChangedListener { _, which ->
         if (which and WallpaperManager.FLAG_SYSTEM != 0 && (store.textColor == Store.AUTO || store.iconColor == Store.AUTO)) {
             refreshAll()
@@ -446,9 +450,10 @@ class MainActivity : Activity() {
             isVerticalScrollBarEnabled = false
             clipToPadding = false
             setPadding(0, dp(8), 0, dp(24))
-            setOnItemClickListener { _, view, position, _ -> launch(appAdapter.items[position].app, view) }
+            // In columns every name listens for itself.
+            setOnItemClickListener { _, view, position, _ -> if (appAdapter.columns == 1) launch(appAdapter.items[position].app, view) }
             setOnItemLongClickListener { _, _, position, _ ->
-                showAppMenu(appAdapter.items[position].app, Place.LIST)
+                if (appAdapter.columns == 1) showAppMenu(appAdapter.items[position].app, Place.LIST)
                 true
             }
             setOnScrollListener(object : AbsListView.OnScrollListener {
@@ -529,6 +534,7 @@ class MainActivity : Activity() {
         }
         favArea.layoutParams = if (beside) LinearLayout.LayoutParams(0, MATCH, 1f) else LinearLayout.LayoutParams(MATCH, 0, 1f)
         favList.atLeast = if (isWide() && store.wideLayout == Store.WIDE_COLUMNS) 2 else 1
+        fitList()
         clockPart.gravity = homeGravity() or if (beside) Gravity.CENTER_VERTICAL else Gravity.TOP
     }
 
@@ -745,6 +751,7 @@ class MainActivity : Activity() {
                 .sortedBy { it.second } // stable, so alphabetical order is kept within each rank
                 .map { it.first }
         }
+        spotlight(null)
         listView.setSelection(0)
         updateStrip(alphabetical = query.isEmpty())
     }
@@ -802,10 +809,43 @@ class MainActivity : Activity() {
         listView.setPadding(0, listView.paddingTop, if (show) dp(STRIP_WIDTH_DP) else 0, listView.paddingBottom)
     }
 
+    private fun spotlight(letter: String?) {
+        bubble.removeCallbacks(showAllLetters)
+        if (letter == litLetter) return
+        litLetter = letter
+        for (i in 0 until listView.childCount) (listView.getChildAt(i) as? ListRow)?.light(letter)
+    }
+
+    /** As many columns as there's room for, going by the size of the names. A phone has room for one. */
+    private fun listColumns(): Int {
+        val config = resources.configuration
+        if (config.screenWidthDp < TABLET_DP) return 1
+        val room = config.screenWidthDp - STRIP_WIDTH_DP
+        val icon = if (store.iconsList) store.listIconSize + 14 else 0f
+        return (room / (store.listSize * config.fontScale * LIST_NAME_EMS + icon + 48)).toInt().coerceIn(1, MAX_LIST_COLUMNS)
+    }
+
+    /** After turning the screen or changing a size. The list stays at the app it was at. */
+    private fun fitList() {
+        val columns = listColumns()
+        if (columns == appAdapter.columns) return
+        val first = listView.firstVisiblePosition * appAdapter.columns
+        listView.itemsCanFocus = columns > 1
+        appAdapter.columns = columns
+        listView.setSelection(first / columns)
+    }
+
     private fun onStripLetter(index: Int, touching: Boolean) {
         if (index !in letterPositions.indices) return
-        listView.setSelectionFromTop(letterPositions[index], 0)
+        listView.setSelectionFromTop(letterPositions[index] / appAdapter.columns, 0)
         bubble.removeCallbacks(hideBubble)
+        // In columns the row may begin with apps of the letter before, and near the end the list can't scroll any
+        // further: this shows where to look. It stays a moment longer than the finger.
+        bubble.removeCallbacks(showAllLetters)
+        if (appAdapter.columns > 1) {
+            spotlight(strip.letters.getOrNull(index))
+            if (!touching) bubble.postDelayed(showAllLetters, 900)
+        }
         if (touching) {
             bubble.text = strip.letters.getOrNull(index) ?: ""
             bubble.visibility = View.VISIBLE
@@ -871,7 +911,7 @@ class MainActivity : Activity() {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             swallowUp = false
             // A drag along the A–Z strip is never a swipe (a downward one would close the list).
-            stripTouch = drawerOpen && strip.visibility == View.VISIBLE && isOver(strip, ev.rawX, ev.rawY)
+            stripTouch = drawerOpen && strip.visibility == View.VISIBLE && isOver(strip, ev.x, ev.y)
             if (stripTouch) hideKeyboard()
         }
         if (!stripTouch) gestures.onTouchEvent(ev)
@@ -887,7 +927,7 @@ class MainActivity : Activity() {
     private inner class FlingListener : GestureDetector.SimpleOnGestureListener() {
         override fun onDoubleTap(e: MotionEvent): Boolean {
             if (drawerOpen || dialog?.isShowing == true || store.gestureDoubleTap == Gesture.NONE) return false
-            if (isOverInteractive(e.rawX, e.rawY)) return false
+            if (isOverInteractive(e.x, e.y)) return false
             return runGesture(store.gestureDoubleTap, fromDoubleTap = true)
         }
 
@@ -1204,6 +1244,7 @@ class MainActivity : Activity() {
         if (action == LauncherAction.POWER_MENU) lockPlugin.powerMenu(onResult) else lockPlugin.lock(onResult)
     }
 
+    /** [x] and [y] within the window, which needn't start in the corner of the screen. */
     private fun isOver(v: View, x: Float, y: Float): Boolean {
         val r = Rect()
         return v.getGlobalVisibleRect(r) && r.contains(x.toInt(), y.toInt())
@@ -2154,6 +2195,7 @@ class MainActivity : Activity() {
                 },
                 MenuItem(getString(R.string.look_icons_list, onOff(store.iconsList)), glyph = R.drawable.ms_list) {
                     store.iconsList = !store.iconsList
+                    fitList()
                     appAdapter.notifyDataSetChanged()
                     showAppearance()
                 },
@@ -2335,6 +2377,7 @@ class MainActivity : Activity() {
             val v = dockBar.getChildAt(i)
             v.layoutParams = (v.layoutParams as LinearLayout.LayoutParams).apply { height = dockHeight }
         }
+        fitList()
         appAdapter.notifyDataSetChanged()
     }
 
@@ -3580,18 +3623,73 @@ class MainActivity : Activity() {
                 notifyDataSetChanged()
             }
 
-        override fun getCount(): Int = items.size
-        override fun getItem(position: Int): Any = items[position]
+        /** Names per row, read from left to right like a book. */
+        var columns = 1
+            set(value) {
+                field = value
+                notifyDataSetChanged()
+            }
+
+        override fun getCount(): Int = (items.size + columns - 1) / columns
+        override fun getItem(position: Int): Any = items[position * columns]
         override fun getItemId(position: Int): Long = position.toLong()
+        override fun getViewTypeCount() = MAX_LIST_COLUMNS
+        override fun getItemViewType(position: Int) = columns - 1
+
+        // In columns the names are what's tapped, not the row.
+        override fun areAllItemsEnabled() = columns == 1
+        override fun isEnabled(position: Int) = columns == 1
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-            val tv = convertView as? TextView ?: makeListText()
-            val item = items[position]
+            if (columns > 1) {
+                val row = convertView as? ListRow ?: ListRow(columns)
+                row.show(List(columns) { items.getOrNull(position * columns + it) })
+                return row
+            }
+            return (convertView as? TextView ?: makeListText()).also { bind(it, items[position]) }
+        }
+
+        fun bind(tv: TextView, item: Indexed) {
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, store.listSize) // no-op unless the size was changed
             colourText(tv)
             tv.text = item.label
             bindTextIcon(tv, item.app, Place.LIST, store.iconsList, store.listIconSize)
-            return tv
+        }
+    }
+
+    /** Several names side by side. */
+    private inner class ListRow(columns: Int) : LinearLayout(this@MainActivity) {
+        private var shown: List<Indexed?> = emptyList()
+
+        init {
+            layoutParams = AbsListView.LayoutParams(MATCH, WRAP)
+            repeat(columns) { i ->
+                addView(
+                    makeListText().apply {
+                        background = selectable()
+                        setOnClickListener { view -> shown.getOrNull(i)?.let { launch(it.app, view) } }
+                        setOnLongClickListener {
+                            shown.getOrNull(i)?.let { showAppMenu(it.app, Place.LIST) }
+                            true
+                        }
+                    },
+                    LayoutParams(0, WRAP, 1f),
+                )
+            }
+        }
+
+        fun show(items: List<Indexed?>) {
+            shown = items
+            items.forEachIndexed { i, item ->
+                val tv = getChildAt(i) as TextView
+                tv.visibility = if (item == null) View.INVISIBLE else View.VISIBLE
+                if (item != null) appAdapter.bind(tv, item)
+            }
+            light(litLetter)
+        }
+
+        fun light(letter: String?) = shown.forEachIndexed { i, item ->
+            getChildAt(i).alpha = if (letter == null || item?.letter == letter) 1f else 0.3f
         }
     }
 
@@ -3616,6 +3714,10 @@ class MainActivity : Activity() {
         const val STRIP_WIDTH_DP = 28
         const val DOCK_PAD_DP = 10
         const val MIN_APPS_FOR_STRIP = 15
+        const val MAX_LIST_COLUMNS = 3
+
+        /** Room for a name in the app list, in heights of its text. Longer ones end in "…". */
+        const val LIST_NAME_EMS = 9
         const val MAX_SHORTCUTS = 5
         val SHADOW_ON_LIGHT_TEXT = 0x88000000.toInt()
         const val SHADOW_ON_DARK_TEXT = 0x66FFFFFF

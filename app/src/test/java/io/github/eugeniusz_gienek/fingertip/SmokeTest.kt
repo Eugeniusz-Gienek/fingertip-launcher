@@ -645,6 +645,86 @@ class SmokeTest {
         assertTrue(labels().none { it.startsWith(activity.getString(R.string.look_wide, "")) })
     }
 
+    /** The app list with 26 × 2 made-up apps: "A one", "A two", "B one"... */
+    private fun openList(activity: MainActivity): android.widget.ListView {
+        val repo = MainActivity::class.java.getDeclaredField("repo").apply { isAccessible = true }.get(activity) as AppRepository
+        val apps = ('A'..'Z').flatMap { c -> listOf("one", "two").map { c to it } }.map { (c, n) ->
+            AppEntry("$c.$n/.Main", ComponentName("$c.$n", "$c.$n.Main"), Process.myUserHandle(), "$c $n", false)
+        }
+        AppRepository::class.java.getDeclaredField("apps").apply { isAccessible = true }.set(repo, apps)
+        repo.onChanged!!.invoke()
+        activity.openDrawer()
+        idle()
+        layOut(activity)
+        return views(activity.window.decorView, android.widget.ListView::class.java).single()
+    }
+
+    private fun layOut(activity: MainActivity) = activity.window.decorView.let {
+        val m = activity.resources.displayMetrics
+        it.measure(View.MeasureSpec.makeMeasureSpec(m.widthPixels, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(m.heightPixels, View.MeasureSpec.EXACTLY))
+        it.layout(0, 0, m.widthPixels, m.heightPixels)
+    }
+
+    /** The first row in full. A few pixels of the one before show above it. */
+    private fun topRow(list: android.widget.ListView) = (0 until list.childCount).map { list.getChildAt(it) }.first { it.top >= list.paddingTop }
+
+    private fun namesIn(row: View) = views(row, TextView::class.java).filter { it.visibility == View.VISIBLE }
+
+    @Test
+    @Config(qualifiers = "sw800dp-w1280dp-h800dp-land")
+    fun onATabletTheAppListHasColumnsAndTheLettersStillWork() {
+        val activity = start()
+        val list = openList(activity)
+        assertEquals("52 apps, 3 per row", 18, list.count)
+        assertEquals(listOf("A one", "A two", "B one"), namesIn(list.getChildAt(0)).map { it.text.toString() })
+        assertEquals("the last row isn't full", 1, namesIn(list.adapter.getView(17, null, list)).size)
+
+        // To H: its row begins with the last of G, so the others step back.
+        val strip = views(activity.window.decorView, LetterStrip::class.java).single()
+        assertEquals(26, strip.letters.size)
+        strip.onLetter!!.invoke(strip.letters.indexOf("H"), true)
+        layOut(activity)
+        val row = namesIn(topRow(list))
+        assertEquals("the row with the first H is on top", listOf("G one", "G two", "H one"), row.map { it.text.toString() })
+        for (tv in (0 until list.childCount).flatMap { namesIn(list.getChildAt(it)) }) {
+            assertEquals(tv.text.toString(), if (tv.text.startsWith("H")) 1f else 0.3f, tv.alpha)
+        }
+        assertTrue(row.any { it.alpha == 1f })
+
+        strip.onLetter!!.invoke(strip.letters.indexOf("H"), false)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(2))
+        assertTrue((0 until list.childCount).flatMap { namesIn(list.getChildAt(it)) }.all { it.alpha == 1f })
+
+        // Every name is a button of its own.
+        val h = (0 until list.childCount).flatMap { namesIn(list.getChildAt(it)) }.first { it.text.toString() == "H two" }
+        h.performLongClick()
+        idle()
+        assertEquals("H two", shadowOf(latest()).title.toString())
+    }
+
+    @Test
+    @Config(qualifiers = "sw800dp-w800dp-h1280dp-port")
+    fun uprightThereAreTwoColumns() {
+        val activity = start()
+        assertEquals(26, openList(activity).count)
+        Store(activity).listSize = 48f // read at the next start
+        assertEquals("big names need the room", 52, openList(start()).count)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-port")
+    fun onAPhoneTheAppListStaysAsItWas() {
+        val activity = start()
+        val list = openList(activity)
+        assertEquals(52, list.count)
+        assertTrue(list.getChildAt(0) is TextView)
+        val strip = views(activity.window.decorView, LetterStrip::class.java).single()
+        strip.onLetter!!.invoke(7, true)
+        layOut(activity)
+        assertEquals("H one", (topRow(list) as TextView).text.toString())
+        assertTrue((0 until list.childCount).all { list.getChildAt(it).alpha == 1f })
+    }
+
     private fun setupFile(activity: MainActivity, json: String): Uri {
         val uri = Uri.parse("content://downloads/setup.json")
         shadowOf(activity.contentResolver).registerInputStreamSupplier(uri) { ByteArrayInputStream(json.toByteArray()) }

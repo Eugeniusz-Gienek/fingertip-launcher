@@ -58,7 +58,8 @@ No ads, no account, no tracking. It doesn't even have the internet permission.
 - Export and import of your whole setup, icon pictures included. Or send it straight to your other
   device, see below
 - Tablets too: the home screen turns with the tablet and in landscape the clock moves beside the apps. If you'd
-  rather have the apps in two columns or everything as in portrait, that's in Appearance. When there are more apps
+  rather have the apps in two columns or everything as in portrait, that's in Appearance. The app list has columns
+  too and the A–Z strip still finds its letter: its apps light up and the others step back. When there are more apps
   than fit below each other (on a phone as well) they get a second column instead of falling off the screen
 - Long-press empty space for everything else. Every menu has Back at the top and the back
   gesture goes one step up
