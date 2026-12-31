@@ -1333,14 +1333,21 @@ if want("tablet"):
     menu("Battery")
     time.sleep(3)
     picture("90-tablet-battery")
-    before = [t for t, _, _ in screen()]
-    sh("input swipe 40 1000 40 300 400")  # a thumb at the edge, beside the page
-    time.sleep(1.5)
-    after = [t for t, _, _ in screen()]
-    ok("a thumb at the edge scrolls them", before != after or len(before) < 12, " | ".join(after)[:200])
     menu("What's running")
     time.sleep(6)
     picture("91-tablet-monitor")
+    sh("input tap 200 1050")
+    time.sleep(1.5)
+    ok("a tap beside it does nothing", bool(shows("CPU, last 5 minutes", 3)))
+    for side, x in (("left", 200), ("right", 1750)):
+        sh(f"input swipe {x} 1000 {x} 200 400")  # a thumb at the edge
+        time.sleep(1.5)
+        ok(f"a thumb at the {side} edge scrolls it", not shows("CPU, last 5 minutes", 3))
+        sh(f"input swipe {x} 200 {x} 1100 200")
+        time.sleep(2)
+        sh(f"input swipe {x} 200 {x} 1100 200")
+        time.sleep(2)
+        ok("and back", bool(shows("CPU, last 5 minutes", 5)))
     home()
     sh("input swipe 960 900 960 300 200")
     time.sleep(3)

@@ -2,6 +2,7 @@ package io.github.eugeniusz_gienek.fingertip.monitor
 
 import android.app.Activity
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
@@ -10,11 +11,14 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.abs
 
 /** The pieces the dark full-screen pages are made of. */
 internal class Kit(private val activity: Activity, val font: Typeface) {
@@ -57,16 +61,37 @@ internal class Kit(private val activity: Activity, val font: Typeface) {
     }
 
     /** On a wide screen a page stays as wide as it's still pleasant to read, in the middle. */
-    fun page(content: View): View = object : FrameLayout(activity) {
+    fun page(content: View): View = Page().apply {
+        setBackgroundColor(MonitorColors.BACKGROUND)
+        addView(content, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+    }
+
+    private inner class Page : FrameLayout(activity) {
+        private val slop = ViewConfiguration.get(activity).scaledTouchSlop
         private var shift = 0f
+        private var startY = 0f
+        private var moved = false
+
+        private fun side(width: Int) = ((width - dp(PAGE_DP)) / 2).coerceAtLeast(0)
 
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            val side = ((MeasureSpec.getSize(widthMeasureSpec) - dp(PAGE_DP)) / 2).coerceAtLeast(0)
+            val side = side(MeasureSpec.getSize(widthMeasureSpec))
             if (paddingLeft != side) setPadding(side, 0, side, 0)
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
         }
 
-        /** Thumbs are at the edges of a tablet, so a swipe beside the page scrolls it as well. */
+        /** A camera or a bar at the edge of the screen is no reason to move a page that's nowhere near it. */
+        override fun dispatchApplyWindowInsets(insets: WindowInsets): WindowInsets {
+            val side = side(activity.windowManager.currentWindowMetrics.bounds.width())
+            return super.dispatchApplyWindowInsets(insets.inset(side, 0, side, 0))
+        }
+
+        override fun onConfigurationChanged(newConfig: Configuration?) {
+            super.onConfigurationChanged(newConfig)
+            requestApplyInsets()
+        }
+
+        /** Thumbs are at the edges of a tablet, so a swipe beside the page scrolls it as well. A tap there does nothing. */
         override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
             if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
                 shift = when {
@@ -74,13 +99,16 @@ internal class Kit(private val activity: Activity, val font: Typeface) {
                     ev.x >= width - paddingRight -> width - paddingRight - 1 - ev.x
                     else -> 0f
                 }
+                startY = ev.y
+                moved = false
             }
-            if (shift != 0f) ev.offsetLocation(shift, 0f)
+            if (shift != 0f) {
+                if (abs(ev.y - startY) > slop) moved = true
+                if (ev.actionMasked == MotionEvent.ACTION_UP && !moved) ev.action = MotionEvent.ACTION_CANCEL
+                ev.offsetLocation(shift, 0f)
+            }
             return super.dispatchTouchEvent(ev)
         }
-    }.apply {
-        setBackgroundColor(MonitorColors.BACKGROUND)
-        addView(content, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
     /** Title and explanation on the left; number and bar on the right. */
